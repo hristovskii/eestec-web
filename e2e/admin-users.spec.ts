@@ -31,12 +31,12 @@ test.describe('admin users (M4c)', () => {
     const daniel = row(page, 'Daniel Ristov');
     await expect(daniel).toContainText('Soft Skills Training: Leading Teams, Hands-on: FPGA Basics');
     await expect(daniel).toContainText('Off');
-    // Other tests sign Daniel in ("Now"); nobody signs in as Ivana.
-    await expect(row(page, 'Ivana Kostova')).toContainText('Wed 30 Sep, 12:40');
+    // Other tests sign Daniel in ("Now"); only the role change test below signs in as Ivana.
+    await expect(row(page, 'Ivana Kostova')).toContainText(/Wed 30 Sep, 12:40|Now/);
 
     const petar = row(page, 'Petar Kolev');
     await expect(petar).toContainText('Not set up yet');
-    await expect(petar).toContainText('Invited 2 days ago');
+    await expect(petar).toContainText(/Invited (2 days ago|now)/); // now: resent by an earlier try
     await petar.getByRole('button', { name: 'Resend invite' }).click();
     await expect(page.getByText('Invite sent again to petar.k@students.feit.ukim.edu.mk')).toBeVisible();
   });
@@ -66,8 +66,10 @@ test.describe('admin users (M4c)', () => {
   test('invite an event manager, then withdraw the invite', async ({ page }, testInfo) => {
     await signInAs(page, 'super-admin');
     await page.goto('/admin/users');
-    const name = `Test Invite ${testInfo.project.name}`;
-    const email = `invite-${testInfo.project.name}@eestec.mk`;
+    // New for every try: a failed one leaves its invite behind.
+    const tag = crypto.randomUUID().slice(0, 6);
+    const name = `Test Invite ${tag}`;
+    const email = `invite-${tag}@eestec.mk`;
 
     await page.getByRole('button', { name: 'Invite admin' }).click();
     const dialog = page.getByRole('dialog', { name: 'Invite an admin' });
@@ -99,6 +101,8 @@ test.describe('admin users (M4c)', () => {
     await dialog.getByLabel('Role').selectOption('editor');
     await dialog.getByRole('button', { name: 'Send invite' }).click();
     await expect(dialog.getByText('This person already has admin access.')).toBeVisible();
+    // The dialog ignores Escape until the save is over, a moment after the error shows.
+    await expect(dialog.getByRole('button', { name: 'Send invite' })).toBeEnabled();
     await page.keyboard.press('Escape');
 
     await card.getByRole('button', { name: `More actions for ${name}` }).click();
@@ -138,6 +142,17 @@ test.describe('admin users (M4c)', () => {
     await expect(page.getByRole('table', { name: 'Activity log' })).toContainText(
       'Ana Trajkovska edited role of Ivana Kostova → Event manager',
     );
+
+    // Put her role back, so a second run starts from the same place.
+    await page.goto('/admin/users');
+    await row(page, 'Ivana Kostova')
+      .getByRole('combobox', { name: 'Role for Ivana Kostova' })
+      .selectOption('editor');
+    await page
+      .getByRole('dialog', { name: 'Make Ivana Kostova an editor?' })
+      .getByRole('button', { name: 'Change role' })
+      .click();
+    await expect(page.getByText('Ivana Kostova is now an editor')).toBeVisible();
   });
 
   test('no serious accessibility violations', async ({ page }) => {
