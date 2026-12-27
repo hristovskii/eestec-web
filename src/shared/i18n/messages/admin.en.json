@@ -70,6 +70,34 @@
         "passwordCommon": "Pick a less common password",
         "unexpected": "That didn't work. Try again."
       }
+    },
+    "backupOnlyText": "Your authenticator app was removed and no new one was set up. Enter one of your backup codes to continue.",
+    "twoStep": {
+      "introTitle": "Set up 2-step login",
+      "introText": "Super admins sign in with their password and a code from an authenticator app on their phone. Install one first, for example Google Authenticator, Microsoft Authenticator or 1Password.",
+      "start": "Show the QR code",
+      "scanTitle": "Scan the QR code",
+      "scanText": "Open your authenticator app, add an account and scan this code. Then enter the 6 digits the app shows.",
+      "qrAlt": "QR code for your authenticator app",
+      "cannotScan": "Can't scan it? Type this key into the app:",
+      "copyKey": "Copy the key",
+      "copied": "Copied",
+      "verify": "Turn on 2-step login",
+      "codeWrong": "That code didn't work. Codes change every 30 seconds; try the newest one.",
+      "codesTitle": "Save your backup codes",
+      "codesText": "If you lose your phone, one of these codes signs you in instead. Each works once. They are shown only now, so keep them somewhere safe, not on the same phone.",
+      "codesLabel": "Backup codes",
+      "copyCodes": "Copy the codes",
+      "download": "Download",
+      "saved": "I saved these codes",
+      "toAdmin": "Go to the admin",
+      "backupTitle": "You are signed in with a backup code",
+      "backupText": "{count, plural, =0 {That was your last one.} one {You have 1 code left.} other {You have # codes left.}} If you don't have your authenticator app any more, set up a new one: you also get new backup codes.",
+      "backupWarning": "The old authenticator stops working as soon as you continue to the QR code.",
+      "replace": "Set up a new authenticator app",
+      "readyTitle": "2-step login is on",
+      "readyText": "You are signed in with your authenticator app.",
+      "failed": "That didn't work. Try again."
     }
   },
   "roles": {

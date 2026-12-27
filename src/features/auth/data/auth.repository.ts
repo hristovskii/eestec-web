@@ -22,7 +22,10 @@ import type {
   SignInResult,
   TokenKind,
   TokenPeek,
+  TwoFactorFinish,
   TwoFactorResult,
+  TwoFactorSetup,
+  TwoFactorStart,
 } from '../types';
 
 /**
@@ -40,6 +43,12 @@ export interface AuthRepository {
     now: Date;
   }): Promise<SignInResult>;
   verifyTwoFactor(input: { code: string; kind: 'totp' | 'backup'; now: Date }): Promise<TwoFactorResult>;
+  /** null: nobody is signed in, not a super admin, or the 2-step code is still to be given. */
+  getTwoFactorSetup(): Promise<TwoFactorSetup | null>;
+  /** A new authenticator. Clears an unfinished try; with a backup code it also removes the old authenticator. */
+  startTwoFactorSetup(): Promise<TwoFactorStart>;
+  /** The first code of the new authenticator: 2-step is on, and ten new backup codes replace the old ones. */
+  finishTwoFactorSetup(input: { code: string }): Promise<TwoFactorFinish>;
   /**
    * Always resolves, whether or not the account exists (no account enumeration). A reset link is sent
    * only to an account that can use it (confirmed, not rejected); it works for 30 minutes.

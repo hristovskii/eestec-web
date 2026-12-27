@@ -11,7 +11,7 @@ import { Button } from '@/shared/ui/primitives/button';
 
 import { resetMemberPassword } from '../../actions/member-sign-in';
 import { passwordStrength } from '../../domain/password';
-import { AdminAuthHeading, AdminAuthPanel, SubmitButton } from './admin-auth-panel';
+import { AdminAuthHeading, AdminAuthPanel, StepIcon, SubmitButton } from './admin-auth-panel';
 
 const LEVELS = ['', 'weak', 'fair', 'good', 'strong'] as const;
 const KNOWN_ERRORS = ['required', 'passwordShort', 'passwordPersonal', 'passwordCommon'];
@@ -129,9 +129,3 @@ export function AdminSetPassword({
     </AdminAuthPanel>
   );
 }
-
-const StepIcon = ({ children }: { children: React.ReactNode }) => (
-  <span aria-hidden className="flex size-13 items-center justify-center rounded-full bg-surface text-ink">
-    {children}
-  </span>
-);

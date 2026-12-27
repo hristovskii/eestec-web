@@ -159,13 +159,6 @@ describe('AuthRepository (supabase, admin sign-in)', () => {
       status: 'expired',
     });
   });
-
-  it('does not let a super admin without an authenticator in (set-up is M21b)', async () => {
-    const admin = await user({ role: 'super_admin' });
-    const { repo } = browser();
-    expect(await repo.signInAdmin(credentials(admin))).toEqual({ status: 'unavailable' });
-    expect(await repo.getSession()).toBeNull();
-  });
 });
 
 describe('AuthRepository (supabase, member sign-in)', () => {

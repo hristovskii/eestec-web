@@ -1,11 +1,12 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
+import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 
 import { BrandLogo } from '@/shared/ui/brand-logo';
 import { Button } from '@/shared/ui/primitives/button';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/ui/primitives/input-otp';
 
 /** The page around every sign-in step of the admin (AdminLogin): the red panel and a 400 px column. */
 export function AdminAuthPanel({ year, children }: { year: number; children: React.ReactNode }) {
@@ -72,3 +73,60 @@ export function SubmitButton({
     </Button>
   );
 }
+
+/** The 6-digit code of an authenticator app. */
+export function CodeField({
+  ref,
+  value,
+  onChange,
+  error,
+  autoFocus,
+}: {
+  ref?: React.Ref<HTMLInputElement>;
+  value: string;
+  onChange: (code: string) => void;
+  error?: string;
+  autoFocus?: boolean;
+}) {
+  const t = useTranslations('admin.login');
+  const invalid = error ? true : undefined;
+  return (
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="mb-1.5 p-0 text-small font-medium">{t('code')}</legend>
+      <InputOTP
+        ref={ref}
+        maxLength={6}
+        value={value}
+        onChange={onChange}
+        autoFocus={autoFocus}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        aria-label={t('code')}
+        aria-invalid={invalid}
+        aria-describedby={error ? 'admin-code-error' : undefined}
+      >
+        <InputOTPGroup>
+          {[0, 1, 2, 3, 4, 5].map((index) => (
+            <InputOTPSlot key={index} index={index} aria-invalid={invalid} />
+          ))}
+        </InputOTPGroup>
+      </InputOTP>
+      {error && (
+        <span
+          id="admin-code-error"
+          className="mt-1.5 flex items-center gap-1.5 text-small font-medium text-brand-dark"
+        >
+          <CircleAlert className="size-4" aria-hidden />
+          {error}
+        </span>
+      )}
+    </fieldset>
+  );
+}
+
+/** The round icon above a step that is not a form. */
+export const StepIcon = ({ children }: { children: React.ReactNode }) => (
+  <span aria-hidden className="flex size-13 items-center justify-center rounded-full bg-surface text-ink">
+    {children}
+  </span>
+);

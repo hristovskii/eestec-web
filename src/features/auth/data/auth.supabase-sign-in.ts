@@ -6,6 +6,7 @@ import { unwrap } from '@/shared/data/supabase/errors';
 import type { AdminRole, MemberStatus, SignInMemberResult, SignInResult, TwoFactorResult } from '../types';
 import type { AuthRepository } from './auth.repository';
 import { createPasswordCheck } from './auth.supabase-password';
+import { codesState, openWithBackupCode, twoFactorKey } from './auth.supabase-two-step';
 
 /**
  * What the sign-in needs from the outside. `signInClient(remember)` is the client that holds the new session (in the
@@ -16,9 +17,6 @@ export type SignInDeps = {
   signInClient: (remember: boolean) => Promise<DbClient>;
   rememberChoice: (remember: boolean | null) => Promise<void>;
 };
-
-/** Two-step codes are counted like passwords, under a key no e-mail address can have. */
-const twoFactorKey = (userId: string) => `2fa:${userId}`;
 
 type Who = { role: AdminRole | null; profile: string | null; rejection: string | null };
 
@@ -76,19 +74,21 @@ export function createSignInMethods(
         return { status: 'signed_in' };
       }
 
-      // A super admin has no powers until the 2-step code is given (the session is aal1 until then). Setting up the
-      // first authenticator and the backup codes is M21b: until it exists, an account without one cannot enter.
+      // A super admin has no powers until the 2-step code is given (the session is aal1 until then).
       const factors = await step.client.auth.mfa.listFactors();
-      if (factors.error || factors.data.totp.length === 0) {
+      if (factors.error) {
         await leave(step.client);
-        return { status: 'unavailable' };
+        throw factors.error;
       }
       await deps.rememberChoice(remember);
-      return { status: 'two_factor_required' };
+      if (factors.data.totp.length > 0) return { status: 'two_factor_required' };
+      // Codes without an authenticator: a replacement was not finished. The password alone must not start another.
+      return (await codesState(deps, step.userId)).codes > 0
+        ? { status: 'two_factor_required', backupOnly: true }
+        : { status: 'two_factor_setup_required' };
     },
 
-    async verifyTwoFactor({ code, kind }): Promise<TwoFactorResult> {
-      if (kind === 'backup') throw new Error('Backup codes come with the 2-step set-up (M21b)');
+    async verifyTwoFactor({ code, kind, now }): Promise<TwoFactorResult> {
       const { data } = await client.auth.getUser();
       const user = data.user;
       if (!user) return { status: 'expired' };
@@ -96,6 +96,11 @@ export function createSignInMethods(
 
       const key = twoFactorKey(user.id);
       if ((await gate(key)).locked) return { status: 'invalid' };
+      if (kind === 'backup') {
+        const opened = await openWithBackupCode(deps, client, code, now);
+        await record(key, opened);
+        return { status: opened ? 'signed_in' : 'invalid' };
+      }
       const factors = await client.auth.mfa.listFactors();
       const factor = factors.data?.totp[0];
       if (!factor) return { status: 'expired' };

@@ -70,6 +70,8 @@ test.describe('admin foundation (M3)', () => {
     await page.getByRole('button', { name: 'Use a backup code instead' }).click();
     await page.getByLabel('Backup code').fill(SAMPLE_BACKUP_CODE);
     await page.getByRole('button', { name: 'Verify' }).click();
+    // Signed in, with the offer of a new authenticator (e2e/admin-two-step.spec.ts takes it).
+    await page.getByRole('button', { name: 'Go to the admin' }).click();
     await expect(page).toHaveURL(/\/admin$/);
   });
 
