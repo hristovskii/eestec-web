@@ -1,7 +1,7 @@
 -- Purge is all-or-nothing and never destroys a board-edited sample.
 begin;
 \ir ../helpers/isolate.inc
-select plan(15);
+select plan(16);
 insert into auth.users(id,aud,role,email,raw_app_meta_data) values
  ('c0000000-0000-0000-0000-000000000001','authenticated','authenticated','editor@test.mk','{}'),
  ('c0000000-0000-0000-0000-000000000002','authenticated','authenticated','sample@test.mk','{"is_sample":true}'),
@@ -42,9 +42,11 @@ select is((select is_sample from public.events where slug='sample-edit-test'),fa
 update public.event_topics set name = '{"mk":"Real topic"}' where id = 'c3000000-0000-0000-0000-000000000001';
 update public.event_types set name = '{"mk":"Real type"}' where id = 'c1000000-0000-0000-0000-000000000002';
 
+select is(public.purge_sample_data()->'blocked','[{"from":"page_content","to":"unconfirmed","items":["journey"]}]'::jsonb,'a page nobody edited or confirmed stops the purge: the site needs it');
+select public.keep_sample_content('page_content','journey');
 select is(public.purge_sample_data()->>'status','purged','purge succeeds after references are resolved');
 select is((select content->>'title' from public.page_content where page = 'home'),'Board edited','board content remains');
-select is((select count(*)::integer from public.page_content where page = 'journey'),0,'untouched sample page is removed');
+select is((select count(*)::integer from public.page_content where page = 'journey' and not is_sample),1,'the confirmed page stays');
 select is((select count(*)::integer from public.events where slug = 'real-purge-test'),1,'real event remains');
 reset role;
 select is((select count(*)::integer from auth.users where id = 'c0000000-0000-0000-0000-000000000002'),0,'sample Auth user is removed');

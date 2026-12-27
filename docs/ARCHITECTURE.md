@@ -1548,3 +1548,10 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
 - `next.config.ts` is read when the site is **built**, so `SUPABASE_URL` has to be set for the build, not only for the running server.
 - next/image refuses local addresses; `dangerouslyAllowLocalIP` is on only when `SUPABASE_URL` is a developer's own stack.
 - `vercel.json` runs the server in Frankfurt (`fra1`): create the live database in the same place.
+
+## Notes from building (M23b)
+
+- **The purge used to break the site:** it deleted the settings and page texts nobody had edited, and the site cannot be shown without them. `purge_sample_data()` now refuses until each is edited or confirmed (migration `0031`).
+- `sample_content_report()` lists what is left in two groups. Texts and lists (settings, pages, committees, event types and topics, idea types, tiers, board roles, teams, badges, social links, SEO) can be confirmed with `keep_sample_content()`. Made-up people, events, sponsors, messages and photos cannot. Bracketed legal numbers and the placeholder privacy policy cannot be kept either.
+- `sample_conflicts()` is the one list of what stops the purge, used by the report and by the purge, and names the rows. A new join table without an `is_sample` flag has to be added to it by hand.
+- `has_sample_data()` is public (a yes or no); the ribbon and `noindex` use it (M23c).
