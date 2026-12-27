@@ -1,38 +1,16 @@
 import 'server-only';
 
-import { createHash } from 'node:crypto';
-
-import { unwrap } from '@/shared/data/supabase/errors';
-import { isDataError } from '@/shared/data/supabase/errors';
+import { isDataError, unwrap } from '@/shared/data/supabase/errors';
 import { slugify } from '@/shared/lib/slug';
 
-import { linkFor } from '../domain/links';
-import { newToken } from '../domain/tokens';
 import type { TokenKind, TokenPeek } from '../types';
 import type { AuthRepository } from './auth.repository';
+import type { AccountDeps } from './auth.supabase-account';
+import { accountState, hashOf, redeemLink, sendLink } from './auth.supabase-links';
 import type { SignInDeps } from './auth.supabase-sign-in';
 
-/** An e-mail the account flows need sent. The service that sends them is M22; until then the app wiring decides. */
-export type AuthMail = {
-  to: string;
-  kind: 'confirm' | 'reset';
-  subject: string;
-  /** The address of the button ("/auth/confirm?token=…"). */
-  link: string;
-  sentAt: string;
-};
-
-export type FlowDeps = SignInDeps & { mail: (mail: AuthMail) => Promise<void> };
-
-type UserState = {
-  user_id: string;
-  email: string;
-  confirmed: boolean;
-  registered: boolean;
-  profile_status: string | null;
-  has_role: boolean;
-  deleting: boolean;
-};
+/** Everything the auth repository needs from the outside. */
+export type FlowDeps = SignInDeps & AccountDeps;
 
 type Peek =
   | { state: 'valid'; user_id: string; email: string; name: string; locale: 'mk' | 'en' }
@@ -41,8 +19,6 @@ type Peek =
 const EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 const normalized = (email: string) => email.trim().toLowerCase();
-/** Only a hash of a link's token is stored: a copy of the table opens nothing. */
-const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** A profile address from a name: a slug of 3 to 30 characters (the database adds a number when it is taken). */
 function usernameBase(name: string): string {
@@ -71,34 +47,6 @@ export function createFlowMethods(
   | 'peekToken'
   | 'resetPassword'
 > {
-  const state = async (email: string) =>
-    unwrap(await deps.service().rpc('auth_user_state', { p_email: email })) as unknown as UserState | null;
-
-  /** Makes a link for the person and sends it. A new link replaces the older unused ones of that kind. */
-  async function sendLink(
-    kind: 'confirm' | 'reset',
-    who: { userId: string; email: string },
-    locale: 'mk' | 'en',
-    now: Date,
-  ) {
-    const record = newToken(kind, who, now);
-    unwrap(
-      await deps.service().rpc('auth_link_issue', {
-        p_user: who.userId,
-        p_kind: kind,
-        p_hash: hashOf(record.token),
-        p_expires: record.expiresAt,
-      }),
-    );
-    await deps.mail({
-      to: who.email,
-      kind,
-      subject: kind === 'confirm' ? 'Confirm your e-mail' : 'Choose a new password',
-      link: linkFor(kind, record.token, locale),
-      sentAt: now.toISOString(),
-    });
-  }
-
   const localeOf = async (userId: string): Promise<'mk' | 'en'> => {
     const { data } = await deps
       .service()
@@ -121,7 +69,7 @@ export function createFlowMethods(
     async registerMember(input) {
       const service = deps.service();
       const email = normalized(input.email);
-      const existing = await state(email);
+      const existing = await accountState(deps, email);
       // Taken, unless the person never used the link of an earlier try ("wrong e-mail? change it").
       if (existing && (existing.confirmed || !existing.registered || existing.deleting))
         return { status: 'email_taken' };
@@ -188,19 +136,13 @@ export function createFlowMethods(
         if (isDataError(error, 'conflict')) return { status: 'email_taken' };
         throw error;
       }
-      await sendLink('confirm', { userId, email }, input.locale, input.now);
+      await sendLink(deps, 'confirm', { userId, email }, input.locale, input.now);
       return { status: 'registered', userId };
     },
 
     async confirmEmail({ token, now }) {
       const service = deps.service();
-      const userId = unwrap(
-        await service.rpc('auth_link_use', {
-          p_hash: hashOf(token),
-          p_kind: 'confirm',
-          p_now: now.toISOString(),
-        }),
-      );
+      const userId = await redeemLink(deps, 'confirm', token, now);
       if (!userId) return { status: 'expired' };
       const confirmed = await service.auth.admin.updateUserById(userId, { email_confirm: true });
       if (confirmed.error) throw confirmed.error;
@@ -219,9 +161,10 @@ export function createFlowMethods(
     },
 
     async resendConfirmation({ email, now }) {
-      const found = await state(email);
+      const found = await accountState(deps, email);
       if (!found || found.confirmed || !found.registered || found.deleting) return;
       await sendLink(
+        deps,
         'confirm',
         { userId: found.user_id, email: found.email },
         await localeOf(found.user_id),
@@ -230,11 +173,12 @@ export function createFlowMethods(
     },
 
     async requestPasswordReset({ email, locale, now }) {
-      const found = await state(email);
+      const found = await accountState(deps, email);
       // Unknown, unconfirmed, rejected or leaving: nothing is sent, and the answer is the same as for anyone.
       if (!found || !found.confirmed || found.deleting || found.profile_status === 'rejected') return;
       if (!found.registered && !found.has_role) return;
       await sendLink(
+        deps,
         'reset',
         { userId: found.user_id, email: found.email },
         locale ?? (await localeOf(found.user_id)),
@@ -253,20 +197,14 @@ export function createFlowMethods(
       const service = deps.service();
       const seen = await peek(token, 'reset', now);
       if (seen.state !== 'valid') return { status: 'expired' };
-      const userId = unwrap(
-        await service.rpc('auth_link_use', {
-          p_hash: hashOf(token),
-          p_kind: 'reset',
-          p_now: now.toISOString(),
-        }),
-      );
+      const userId = await redeemLink(deps, 'reset', token, now);
       if (!userId) return { status: 'expired' };
       const changed = await service.auth.admin.updateUserById(userId, { password });
       if (changed.error) throw changed.error;
       unwrap(await service.rpc('password_reset_done', { p_user: userId, p_now: now.toISOString() }));
 
       // A member is signed in with the new password; a board account signs in at /admin/login (2-step cannot be skipped).
-      const found = await state(seen.email);
+      const found = await accountState(deps, seen.email);
       const member =
         found &&
         !found.has_role &&

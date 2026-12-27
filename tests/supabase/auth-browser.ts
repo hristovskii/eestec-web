@@ -1,4 +1,5 @@
-import type { AuthMail, FlowDeps } from '@/features/auth/data/auth.supabase-flows';
+import type { FlowDeps } from '@/features/auth/data/auth.supabase-flows';
+import type { AuthMail } from '@/features/auth/data/auth.supabase-links';
 import { createSupabaseAuthRepository } from '@/features/auth/data/auth.supabase';
 
 import { anonClient, serviceClient } from './harness';
@@ -14,6 +15,7 @@ export function authBrowser() {
   const deps: FlowDeps = {
     service: () => serviceClient(),
     signInClient: () => Promise.resolve(client),
+    checkClient: anonClient,
     rememberChoice: (remember) => {
       choices.push(remember);
       return Promise.resolve();

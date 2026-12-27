@@ -3,7 +3,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 
 import { REMEMBER_COOKIE, REMEMBER_MAX_AGE } from '@/shared/data/supabase/cookie-options';
-import { serviceClient, sessionClient } from '@/shared/data/supabase/clients';
+import { publicClient, serviceClient, sessionClient } from '@/shared/data/supabase/clients';
 
 import { env } from '@/shared/config/env';
 
@@ -20,6 +20,7 @@ export const appFlowDeps: FlowDeps = {
   },
   service: serviceClient,
   signInClient: (remember) => sessionClient(remember),
+  checkClient: publicClient,
   async rememberChoice(remember) {
     const jar = await cookies();
     if (remember === null) jar.delete(REMEMBER_COOKIE);
