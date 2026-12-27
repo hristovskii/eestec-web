@@ -2607,8 +2607,18 @@ export type Database = {
       };
       begin_member_deletion: { Args: { p_delete_published: boolean; p_user: string }; Returns: Json };
       board_view: { Args: { p_label?: string }; Returns: Json };
+      call_site_jobs: { Args: Record<PropertyKey, never>; Returns: undefined };
       can_read_avatar: { Args: { p_path: string }; Returns: boolean };
       can_read_memory_photo: { Args: { p_path: string }; Returns: boolean };
+      cleanup_files_done: { Args: { p_bucket: string; p_paths: string[] }; Returns: number };
+      cleanup_files_take: {
+        Args: { p_limit: number };
+        Returns: {
+          bucket: string;
+          path: string;
+        }[];
+      };
+      cleanup_rows: { Args: { p_now?: string }; Returns: undefined };
       current_admin_role: {
         Args: Record<PropertyKey, never>;
         Returns: Database['public']['Enums']['admin_role'];
@@ -2703,6 +2713,7 @@ export type Database = {
         }[];
       };
       media_usage: { Args: { p_id: string }; Returns: Json };
+      member_photo_used: { Args: { p_media: string }; Returns: boolean };
       member_registrations: { Args: { p_status?: string; p_user?: string }; Returns: Json };
       members_directory: { Args: Record<PropertyKey, never>; Returns: Json };
       members_hidden_count: { Args: Record<PropertyKey, never>; Returns: number };
@@ -2849,6 +2860,7 @@ export type Database = {
         Returns: Json;
       };
       slug_taken: { Args: { p_except?: string; p_slug: string }; Returns: boolean };
+      storage_file_used: { Args: { p_bucket: string; p_path: string }; Returns: boolean };
       submission_counts: { Args: { p_kind: string }; Returns: Json };
       submit_application: {
         Args: {

@@ -15,6 +15,8 @@ const schema = z
     RESEND_API_KEY: z.string().optional(),
     // The sender, on a domain verified at Resend: "EESTEC LC Skopje <no-reply@eestec.mk>".
     MAIL_FROM: z.string().optional(),
+    // Shared with the database's timer, which calls /api/jobs with it. Without it that address does not exist.
+    JOBS_SECRET: z.string().min(32).optional(),
     // ISO date-time, or 'real' for the real clock. Default: the canvas moment (see shared/lib/clock).
     MOCK_NOW: z.string().optional(),
     MOCK_MULTIPLY: z.coerce.number().int().min(1).max(20).default(1),

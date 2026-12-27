@@ -21,4 +21,6 @@ export type AccountDeletionInput = {
  */
 export interface AccountDeletion {
   deleteAccount(input: AccountDeletionInput): Promise<DeleteAccountResult>;
+  /** Goes on with the deletions that stopped half-way (the hourly job). Returns how many are done now. */
+  finishInterrupted(): Promise<number>;
 }
