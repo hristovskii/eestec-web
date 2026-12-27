@@ -227,6 +227,8 @@ export function EventApplicationsAdmin({
         </p>
       )}
 
+      {canEdit && <p className="text-small text-muted-ink">{t('mailNote')}</p>}
+
       <TablePanel>
         <AdminTabs
           label={t('tabs.label')}
@@ -481,6 +483,7 @@ function ApplicationSheet({
                     </AdminBadge>
                   </span>
                 )}
+                {canEdit && <p className="text-small text-muted-ink">{tEvent('mailNote')}</p>}
               </section>
               <dl className="grid grid-cols-[minmax(0,140px)_minmax(0,1fr)] gap-x-4 gap-y-3 text-small">
                 <dt className="text-muted-ink">{t('email')}</dt>

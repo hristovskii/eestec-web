@@ -1273,7 +1273,8 @@
         "forbidden": "You can only change applications for the events you manage.",
         "unexpected": "Something went wrong. Please try again."
       },
-      "editForm": "Edit form"
+      "editForm": "Edit form",
+      "mailNote": "People get an e-mail when you accept them or put them on the waitlist, not when you reject them."
     },
     "detail": {
       "title": "Application {reference}",
@@ -3126,6 +3127,36 @@
       "title": "New feedback",
       "text": "Somebody sent feedback on {title}.",
       "button": "Open Ideas & feedback"
+    },
+    "board_message": {
+      "subject": "New message from {sender}: {subject}",
+      "title": "A new message",
+      "text": "{sender} wrote about “{subject}” ({reference}). Press Reply to answer them.",
+      "button": "Open the Inbox"
+    },
+    "board_inquiry": {
+      "subject": "New partnership inquiry from {company}",
+      "title": "A new partnership inquiry",
+      "text": "{sender} from {company} sent an inquiry ({reference}). Press Reply to answer them.",
+      "button": "Open the Inbox"
+    },
+    "board_membership": {
+      "subject": "New membership application from {sender}",
+      "title": "A new membership application",
+      "text": "{sender} wants to join.",
+      "button": "Open the Inbox"
+    },
+    "board_application": {
+      "subject": "New application for {event}",
+      "title": "A new application",
+      "text": "{sender} applied for {event} ({reference}).",
+      "button": "Open the applications"
+    },
+    "board_registration": {
+      "subject": "A member is waiting for approval: {sender}",
+      "title": "A member is waiting for approval",
+      "text": "{sender} signed up and confirmed their e-mail.",
+      "button": "Open the queue"
     }
   }
 }

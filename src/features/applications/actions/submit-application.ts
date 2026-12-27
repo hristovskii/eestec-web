@@ -3,7 +3,7 @@
 import { updateTag } from 'next/cache';
 
 import { findPublicEvent } from '@/features/events/server';
-import { getSiteSettings } from '@/features/settings/server';
+import { getSiteSettings, notifyBoard } from '@/features/settings/server';
 import { type ActionResult, type FieldErrors, fieldErrorsFrom, ok } from '@/shared/forms/action-result';
 import { checkSpamGuard } from '@/shared/forms/spam-guard';
 import { routing, type Locale } from '@/shared/i18n/routing';
@@ -20,6 +20,7 @@ import {
 import { applicationState } from '../domain/application-state';
 import { DEFAULT_APPLICATION_FIELDS } from '../domain/default-form';
 import { referencePrefix } from '../domain/reference';
+import { mailApplicant } from '../mail-applicant';
 import type { AnswerValue } from '../types';
 
 // The public application form (UpcomingDetail › Apply). Everything is checked again here: the
@@ -121,8 +122,14 @@ export async function submitApplication(data: FormData): Promise<ActionResult<Ap
   // Places changed: the card, the box and the list show it on the next visit.
   updateTag(applicationTags.event(event.id));
   updateTag(applicationTags.all);
-  // Confirmation e-mails are sent by the e-mail jobs (M22).
   const { application } = result;
+  await mailApplicant(application, event);
+  await notifyBoard('eventApplications', {
+    kind: 'board_application',
+    values: { sender: application.name, event: event.title.text, reference: application.reference },
+    link: `/admin/applications?event=${event.id}&open=${application.id}`,
+    replyTo: application.email,
+  });
   return ok({
     reference: application.reference,
     submittedAt: application.createdAt,

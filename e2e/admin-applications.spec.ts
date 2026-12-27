@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { seriousViolations, settled } from './support/axe';
+import { mailKinds } from './support/mail';
 import { PORT } from './support/servers';
 
 // Admin › Applications (M7b), with the clock pinned to 4 Oct 2026, 18:18. Public tests send
@@ -126,6 +127,17 @@ test.describe('applications admin (M7b)', () => {
     await page.goto(`/admin/applications?event=ev-ai-at-the-edge&q=${encodeURIComponent(email)}`);
     await row(page, 'Elena Petrova').getByRole('link', { name: 'Elena Petrova' }).click();
     const sheet = page.getByRole('dialog', { name: 'Elena Petrova' });
+    // Accepting tells the person; rejecting does not (the page says so).
+    const status = sheet.getByRole('group', { name: 'Change status' });
+    await expect(sheet).toContainText('not when you reject them');
+    await status.getByRole('button', { name: 'Rejected' }).click();
+    await expect(status.getByRole('button', { name: 'Rejected' })).toHaveAttribute('aria-pressed', 'true');
+    await status.getByRole('button', { name: 'Accepted' }).click();
+    await expect(status.getByRole('button', { name: 'Accepted' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await mailKinds(page, email)).toEqual(['application_accepted', 'application_received']);
+    await status.getByRole('button', { name: 'Pending' }).click();
+    await expect(status.getByRole('button', { name: 'Pending' })).toHaveAttribute('aria-pressed', 'true');
+
     const download = sheet.getByRole('link', { name: /Download elena-cv\.pdf/ });
     const href = await download.getAttribute('href');
     const file = await page.request.get(href!);

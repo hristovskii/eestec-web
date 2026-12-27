@@ -2023,6 +2023,40 @@
         "subject": "Your feedback on {title}",
         "title": "Thanks for your feedback",
         "text": "We received your feedback on {title}. This is what you wrote:"
+      },
+      "application_received": {
+        "subject": "We received your application for {event}",
+        "title": "Application received",
+        "text": "Hi {name}, we received your application for {event}. The organizing team will write to you when it is decided.\nYour reference is {reference}.",
+        "button": "See the event"
+      },
+      "application_accepted": {
+        "subject": "You have a place at {event}",
+        "title": "You have a place!",
+        "text": "Hi {name}, your place at {event} is confirmed.\nYour reference is {reference}.",
+        "button": "See the event"
+      },
+      "application_waitlist": {
+        "subject": "You are on the waitlist for {event}",
+        "title": "You’re on the waitlist",
+        "text": "Hi {name}, all places at {event} are taken. You are number {position} on the waitlist, and we will e-mail you if a place opens up.\nYour reference is {reference}.",
+        "button": "See the event"
+      },
+      "membership_received": {
+        "subject": "We received your membership application",
+        "title": "Your application is in",
+        "text": "Hi {name}, thanks for applying to join {site}. We’ll reply within 3 days.",
+        "button": "See how to join"
+      },
+      "contact_copy": {
+        "subject": "We received your message: {subject}",
+        "title": "Message sent",
+        "text": "Hi {name}, we received your message. You’ll get an answer, usually within 2 working days.\nThe reference is {reference}. This is what you wrote:"
+      },
+      "inquiry_copy": {
+        "subject": "We received your partnership inquiry",
+        "title": "Your inquiry is in",
+        "text": "Hi {name}, our fundraising team will reply within 2 working days.\nThe reference is {reference}. This is what you wrote:"
       }
     }
   }

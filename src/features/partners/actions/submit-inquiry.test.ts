@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { listMail } from '@/shared/mail/mailbox';
 
 import { inquiriesRepository } from '../data';
 import { submitInquiry } from './submit-inquiry';
+
+// The visitor's address and browser, for the hourly limit on copies.
+const visitor = vi.hoisted(() => ({ ip: '' }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ 'x-real-ip': visitor.ip })),
+}));
+beforeEach(() => void (visitor.ip = crypto.randomUUID()));
 
 // The server side of the partnership inquiry form against the mock data (real rules: spam guard,
 // the answers, the stored result).
@@ -50,6 +59,20 @@ describe('submitInquiry', () => {
       status: 'new',
       locale: 'en',
       contactPerson: 'Petra Ilievska',
+    });
+  });
+
+  it('sends the company a copy in its language and tells the board', async () => {
+    const email = `company.${crypto.randomUUID()}@voltline.example`;
+    const result = await submitInquiry(formData({ email, locale: 'mk' }));
+    const reference = result.ok ? result.data.reference : '-';
+    expect(listMail(email)[0]).toMatchObject({
+      kind: 'inquiry_copy',
+      subject: 'Го примивме вашето барање за соработка',
+    });
+    expect(listMail('partners@eestec.mk').find((mail) => mail.text.includes(reference))).toMatchObject({
+      kind: 'board_inquiry',
+      subject: 'New partnership inquiry from Voltline',
     });
   });
 
