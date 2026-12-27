@@ -6,7 +6,7 @@ import { locale as rootLocale } from 'next/root-params';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 
-import { getSiteSettings } from '@/features/settings/server';
+import { getSiteSettings, isSampleSite } from '@/features/settings/server';
 import { SITE_URL } from '@/shared/config/site';
 import { pinnedNow } from '@/shared/lib/now';
 import { routing } from '@/shared/i18n/routing';
@@ -23,9 +23,10 @@ const DEFAULT_ICON = '/brand/eestecredsquare.png';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await rootLocale();
-  const [t, settings] = await Promise.all([
+  const [t, settings, sample] = await Promise.all([
     getTranslations('metadata'),
     getSiteSettings(locale === 'en' ? 'en' : 'mk'),
+    isSampleSite(),
   ]);
   const icon = settings.branding.icon.src;
   return {
@@ -33,6 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
     // Title suffix " · <site name>" (Settings › SEO).
     title: { default: settings.siteName, template: `%s · ${settings.siteName}` },
     description: t('defaultDescription'),
+    // Made-up events and people never reach a search engine; ends by itself with the purge (D50).
+    ...(sample ? { robots: { index: false, follow: false } } : {}),
     ...(icon !== DEFAULT_ICON ? { icons: { icon, apple: icon } } : {}),
   };
 }

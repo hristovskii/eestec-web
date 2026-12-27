@@ -30,10 +30,12 @@ type SettingsFormProps = {
   lockout: { attempts: number; minutes: number };
   /** Latest activity (ActivityFeed, composed by the route). */
   activity: React.ReactNode;
+  /** Shown under the title (the sample content notice, composed by the route). */
+  notice?: React.ReactNode;
 };
 
 /** /admin/settings (AdminSettings): one form, one "Save changes", sections with a sub-nav. */
-export function SettingsForm({ record, phase2, lockout, activity }: SettingsFormProps) {
+export function SettingsForm({ record, phase2, lockout, activity, notice }: SettingsFormProps) {
   const t = useTranslations('admin.settings');
   const [saved, setSaved] = React.useState(() => toInput(record));
   const [values, setValues] = React.useState(saved);
@@ -174,6 +176,8 @@ export function SettingsForm({ record, phase2, lockout, activity }: SettingsForm
           }
         />
       </div>
+
+      {notice}
 
       {summary.length > 0 && (
         <ErrorSummary

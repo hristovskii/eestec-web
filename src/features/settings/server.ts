@@ -4,8 +4,10 @@ export {
   getPageSeo,
   getPrivacyForEdit,
   getPrivacyPolicy,
+  getSampleReport,
   getSettingsForEdit,
   getSiteSettings,
+  isSampleSite,
   pageMetadata,
   socialMetadata,
 } from './queries';

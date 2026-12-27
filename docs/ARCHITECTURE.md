@@ -1555,3 +1555,10 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
 - `sample_content_report()` lists what is left in two groups. Texts and lists (settings, pages, committees, event types and topics, idea types, tiers, board roles, teams, badges, social links, SEO) can be confirmed with `keep_sample_content()`. Made-up people, events, sponsors, messages and photos cannot. Bracketed legal numbers and the placeholder privacy policy cannot be kept either.
 - `sample_conflicts()` is the one list of what stops the purge, used by the report and by the purge, and names the rows. A new join table without an `is_sample` flag has to be added to it by hand.
 - `has_sample_data()` is public (a yes or no); the ribbon and `noindex` use it (M23c).
+
+## Notes from building (M23c)
+
+- `/admin/settings/sample-content` (super admins; linked from Settings while anything is left): settings and pages to edit or confirm, lists to confirm as a whole, real content that still uses a sample photo or person, and "Remove sample content" with a typed confirmation. After the purge `revalidatePath('/', 'layout')` refreshes every page.
+- `isSampleSite()` decides the ribbon and `noindex`: on mocks a Vercel deployment, on a database `has_sample_data()`. Both end by themselves with the purge.
+- The mock never purges (its data lives in memory): the real purge is tested on a database.
+- A table without a name in `admin.settings.sample.names` is shown under its table name.

@@ -5,8 +5,7 @@ import { Suspense } from 'react';
 import { signOut } from '@/features/auth';
 import { getSession } from '@/features/auth/server';
 import { DevToolbarSlot } from '@/features/devtools/server';
-import { getSiteSettings } from '@/features/settings/server';
-import { env } from '@/shared/config/env';
+import { getSiteSettings, isSampleSite } from '@/features/settings/server';
 import { isEnabled } from '@/shared/config/flags';
 import { FOOTER_NAV, MAIN_NAV, visibleNav } from '@/shared/config/site';
 import { routing } from '@/shared/i18n/routing';
@@ -16,8 +15,9 @@ import { SampleDataRibbon } from '@/shared/layout/site/sample-data-ribbon';
 
 export default async function SiteLayout({ children }: LayoutProps<'/[locale]'>) {
   const locale = (await rootLocale()) ?? routing.defaultLocale;
-  const [settings, t, tDays] = await Promise.all([
+  const [settings, sample, t, tDays] = await Promise.all([
     getSiteSettings(locale === 'en' ? 'en' : 'mk'),
+    isSampleSite(),
     getTranslations('common'),
     getTranslations('common.weekdaysPlural'),
   ]);
@@ -46,7 +46,7 @@ export default async function SiteLayout({ children }: LayoutProps<'/[locale]'>)
       >
         {t('skipToContent')}
       </a>
-      {env.VERCEL_ENV && env.DATA_SOURCE === 'mock' && <SampleDataRibbon />}
+      {sample && <SampleDataRibbon />}
       <SiteHeader
         items={visibleNav(MAIN_NAV, phase2)}
         account={account}
