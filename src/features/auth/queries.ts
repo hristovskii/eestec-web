@@ -33,6 +33,11 @@ export async function peekToken(token: string, kind: TokenKind) {
   return (await authRepository()).peekToken({ token, kind, now: now() });
 }
 
+/** Where the signed-in super admin stands with the 2-step login (/admin/login/two-step). Dynamic. */
+export async function getTwoFactorSetup() {
+  return (await authRepository()).getTwoFactorSetup();
+}
+
 /** Confirmed registrations waiting for the board, and the oldest one's submit time (dashboard, sidebar). */
 export async function getPendingRegistrationSummary() {
   return (await authRepository()).pendingRegistrationSummary();

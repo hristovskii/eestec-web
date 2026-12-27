@@ -13,14 +13,21 @@ import { initials } from '@/shared/lib/initials';
 import type { AdminAccount, AdminRole, Session } from '../types';
 import type { AuthRepository } from './auth.repository';
 import { type AccountRecord, accountsFixture } from './fixtures/accounts';
+import { newBackupCodes, normalizeBackupCode } from '../domain/backup-codes';
 import { SAMPLE_BACKUP_CODE, SAMPLE_TOTP_CODE } from './fixtures/personas';
 import { createMemberMethods } from './auth.members.mock';
 
 const MOCK_TWO_FACTOR_COOKIE = 'eestec_mock_2fa';
 
+/** Not a real QR code: the sample authenticator always says SAMPLE_TOTP_CODE. */
+const SAMPLE_QR = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="white"/><rect x="5" y="5" width="90" height="90" fill="none" stroke="black" stroke-width="4"/><text x="50" y="55" font-size="14" text-anchor="middle">Sample QR</text></svg>',
+)}`;
+
 const toSession = ({
   personaId: _id,
   twoFactor: _twoFactor,
+  backupCodes: _backupCodes,
   status: _status,
   lastActiveAt: _lastActiveAt,
   invitedAt: _invitedAt,
@@ -66,6 +73,27 @@ export function createMockAuthRepository(): AuthRepository {
     });
   };
 
+  /**
+   * A super admin between the password and the admin. code: the 2-step code is asked. setup: nothing is set up yet.
+   * backup: a backup code opened the session, the authenticator may be replaced.
+   */
+  type Pending = { personaId: string; remember: boolean; step: 'code' | 'setup' | 'backup' };
+  const setPending = async ({ personaId, remember, step }: Pending) => {
+    (await cookies()).set(MOCK_TWO_FACTOR_COOKIE, `${personaId}:${remember ? '1' : '0'}:${step}`, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/admin',
+      maxAge: 10 * 60,
+    });
+  };
+  const readPending = async () => {
+    const [personaId, remember, step = 'code'] =
+      (await cookies()).get(MOCK_TWO_FACTOR_COOKIE)?.value.split(':') ?? [];
+    const account = table.accounts.find((item) => item.personaId && item.personaId === personaId);
+    if (!personaId || !account || mockSignInBlocked()) return null;
+    return { personaId, account, remember: remember === '1', step: step as Pending['step'] };
+  };
+
   const member = createMemberMethods({ accounts: table.accounts, attempts, setSession });
 
   return {
@@ -109,13 +137,12 @@ export function createMockAuthRepository(): AuthRepository {
       delete attempts.byEmail[key];
       if (!persona.adminRole) return { status: 'not_staff' };
       if (persona.adminRole === 'super_admin') {
-        (await cookies()).set(MOCK_TWO_FACTOR_COOKIE, `${persona.personaId}:${remember ? '1' : '0'}`, {
-          httpOnly: true,
-          sameSite: 'lax',
-          path: '/admin',
-          maxAge: 10 * 60,
-        });
-        return { status: 'two_factor_required' };
+        const app = persona.twoFactor === 'on';
+        const codes = !!persona.backupCodes?.length;
+        const step = app || codes ? 'code' : 'setup';
+        await setPending({ personaId: persona.personaId, remember, step });
+        if (step === 'setup') return { status: 'two_factor_setup_required' };
+        return app ? { status: 'two_factor_required' } : { status: 'two_factor_required', backupOnly: true };
       }
       persona.lastActiveAt = now.toISOString();
       await setSession(persona.personaId, remember);
@@ -124,17 +151,52 @@ export function createMockAuthRepository(): AuthRepository {
 
     async verifyTwoFactor({ code, kind, now }) {
       if (mockSignInBlocked()) return { status: 'unavailable' };
-      const jar = await cookies();
-      const pending = jar.get(MOCK_TWO_FACTOR_COOKIE)?.value;
-      if (!pending) return { status: 'expired' };
-      const expected = kind === 'totp' ? SAMPLE_TOTP_CODE : SAMPLE_BACKUP_CODE;
-      if (code.replace(/\s/g, '') !== expected) return { status: 'invalid' };
-      const [personaId = '', remember] = pending.split(':');
-      jar.delete(MOCK_TWO_FACTOR_COOKIE);
-      const account = table.accounts.find((candidate) => candidate.personaId === personaId);
-      if (account) account.lastActiveAt = now.toISOString();
-      await setSession(personaId, remember === '1');
+      const pending = await readPending();
+      if (pending?.step !== 'code') return { status: 'expired' };
+      const { account, personaId, remember } = pending;
+      if (kind === 'totp') {
+        if (account.twoFactor !== 'on' || code.replace(/\s/g, '') !== SAMPLE_TOTP_CODE)
+          return { status: 'invalid' };
+        (await cookies()).delete(MOCK_TWO_FACTOR_COOKIE);
+      } else {
+        const same = (item: string) => normalizeBackupCode(item) === normalizeBackupCode(code);
+        const used = account.backupCodes?.find(same);
+        if (!used) return { status: 'invalid' };
+        // Each code works once; the sample one stays, because everybody tries the sample persona with it.
+        if (used !== SAMPLE_BACKUP_CODE)
+          account.backupCodes = account.backupCodes?.filter((item) => item !== used);
+        await setPending({ personaId, remember, step: 'backup' });
+      }
+      account.lastActiveAt = now.toISOString();
+      await setSession(personaId, remember);
       return { status: 'signed_in' };
+    },
+
+    async getTwoFactorSetup() {
+      const pending = await readPending();
+      if (pending?.step === 'setup') return { mode: 'first' };
+      if (pending?.step === 'backup')
+        return { mode: 'backup', codesLeft: pending.account.backupCodes?.length ?? 0 };
+      return (await this.getSession())?.adminRole === 'super_admin' ? { mode: 'ready' } : null;
+    },
+
+    async startTwoFactorSetup() {
+      const pending = await readPending();
+      if (!pending || pending.step === 'code') return { status: 'expired' };
+      if (pending.step === 'backup') pending.account.twoFactor = 'not_set_up';
+      return { status: 'started', qr: SAMPLE_QR, secret: 'SAMPLEKEYSAMPLEKEY' };
+    },
+
+    async finishTwoFactorSetup({ code }) {
+      const pending = await readPending();
+      if (!pending || pending.step === 'code') return { status: 'expired' };
+      if (code.replace(/\s/g, '') !== SAMPLE_TOTP_CODE) return { status: 'invalid' };
+      const backupCodes = newBackupCodes();
+      pending.account.twoFactor = 'on';
+      pending.account.backupCodes = backupCodes;
+      (await cookies()).delete(MOCK_TWO_FACTOR_COOKIE);
+      await setSession(pending.personaId, pending.remember);
+      return { status: 'done', backupCodes };
     },
 
     listAdmins() {
@@ -200,6 +262,8 @@ export function createMockAuthRepository(): AuthRepository {
       else {
         account.adminRole = null;
         account.managedEventIds = [];
+        account.twoFactor = 'not_set_up';
+        account.backupCodes = undefined;
       }
       return Promise.resolve(true);
     },

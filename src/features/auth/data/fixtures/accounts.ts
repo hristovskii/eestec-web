@@ -4,20 +4,26 @@
 // everywhere else, so that row is left out (one consistent dataset).
 import type { AdminAccount, Session, TwoFactorStatus } from '../../types';
 import { memberAccountsFixture } from './members';
-import { type Persona, personas } from './personas';
+import { type Persona, personas, SAMPLE_BACKUP_CODE } from './personas';
 
 /** A stored account: who the person is, their admin role (if any) and sign-in facts. */
 export type AccountRecord = Session & {
   /** Mock session cookie value; accounts without one can't be signed in as (e.g. invited). */
   personaId: string | null;
   twoFactor: TwoFactorStatus;
+  /** What is left of the 2-step backup codes. */
+  backupCodes?: string[];
   status: AdminAccount['status'];
   lastActiveAt: string | null;
   invitedAt: string | null;
 };
 
-const meta: Record<string, Pick<AccountRecord, 'twoFactor' | 'lastActiveAt'>> = {
-  'super-admin': { twoFactor: 'on', lastActiveAt: '2026-10-04T18:18:00+02:00' },
+const meta: Record<string, Pick<AccountRecord, 'twoFactor' | 'lastActiveAt' | 'backupCodes'>> = {
+  'super-admin': {
+    twoFactor: 'on',
+    lastActiveAt: '2026-10-04T18:18:00+02:00',
+    backupCodes: [SAMPLE_BACKUP_CODE],
+  },
   editor: { twoFactor: 'on', lastActiveAt: '2026-10-03T21:14:00+02:00' },
   'event-manager': { twoFactor: 'off', lastActiveAt: '2026-10-02T16:40:00+02:00' },
 };
@@ -27,6 +33,7 @@ const fromPersona = ({ label: _label, ...persona }: Persona): AccountRecord => (
   twoFactor: meta[persona.personaId]?.twoFactor ?? 'off',
   status: 'active',
   lastActiveAt: meta[persona.personaId]?.lastActiveAt ?? null,
+  backupCodes: meta[persona.personaId]?.backupCodes,
   invitedAt: null,
 });
 

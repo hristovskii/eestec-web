@@ -12,4 +12,6 @@ export const twoFactorSchema = z.object({
   code: z.string().trim().min(6, 'codeRequired'),
 });
 
+export const twoFactorSetupSchema = z.object({ code: z.string().trim().min(6, 'codeRequired') });
+
 export const passwordResetSchema = z.object({ email: z.email('emailInvalid') });

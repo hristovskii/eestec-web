@@ -37,6 +37,35 @@ describe('mock auth repository', () => {
     expect((await repo.getSession())?.adminRole).toBe('editor');
   });
 
+  it('sets up 2-step for a super admin who has none; a used backup code is gone', async () => {
+    const repo = createMockAuthRepository();
+    await repo.updateAdmin('u-daniel', { role: 'super_admin' });
+    const signIn = () =>
+      repo.signInAdmin({ email: 'daniel.r@eestec.mk', password: SAMPLE_PASSWORD, remember: false, now });
+    await expect(repo.getTwoFactorSetup()).resolves.toBeNull();
+    await expect(signIn()).resolves.toEqual({ status: 'two_factor_setup_required' });
+    await expect(repo.getTwoFactorSetup()).resolves.toEqual({ mode: 'first' });
+    await expect(repo.getSession()).resolves.toBeNull();
+    await expect(repo.startTwoFactorSetup()).resolves.toMatchObject({ status: 'started' });
+    await expect(repo.finishTwoFactorSetup({ code: '000000' })).resolves.toEqual({ status: 'invalid' });
+    const done = await repo.finishTwoFactorSetup({ code: SAMPLE_TOTP_CODE });
+    const codes = done.status === 'done' ? done.backupCodes : [];
+    expect(codes).toHaveLength(10);
+    await expect(repo.getTwoFactorSetup()).resolves.toEqual({ mode: 'ready' });
+
+    jar.clear();
+    await expect(signIn()).resolves.toEqual({ status: 'two_factor_required' });
+    await expect(repo.startTwoFactorSetup()).resolves.toEqual({ status: 'expired' });
+    const backup = (code: string) => repo.verifyTwoFactor({ code, kind: 'backup', now });
+    await expect(backup(codes[0]!)).resolves.toEqual({ status: 'signed_in' });
+    await expect(repo.getTwoFactorSetup()).resolves.toEqual({ mode: 'backup', codesLeft: 9 });
+    await repo.startTwoFactorSetup();
+
+    jar.clear();
+    await expect(signIn()).resolves.toEqual({ status: 'two_factor_required', backupOnly: true });
+    await expect(backup(codes[0]!)).resolves.toEqual({ status: 'invalid' });
+  });
+
   describe('on a production deployment', () => {
     beforeEach(() => {
       gate.blocked = true;

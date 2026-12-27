@@ -1902,6 +1902,7 @@ export type Database = {
           created_at: string;
           id: string;
           used_at: string | null;
+          used_session: string | null;
           user_id: string;
         };
         ComputedFields: never;
@@ -1910,6 +1911,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           used_at?: string | null;
+          used_session?: string | null;
           user_id: string;
         };
         Update: {
@@ -1917,6 +1919,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           used_at?: string | null;
+          used_session?: string | null;
           user_id?: string;
         };
         Relationships: [];
@@ -2745,6 +2748,12 @@ export type Database = {
         Args: { p_actor: string; p_content: Json; p_memory?: string; p_staff: boolean };
         Returns: undefined;
       };
+      mfa_code_use: {
+        Args: { p_hash: string; p_now: string; p_session: string; p_user: string };
+        Returns: boolean;
+      };
+      mfa_codes_replace: { Args: { p_hashes: string[]; p_user: string }; Returns: undefined };
+      mfa_state: { Args: { p_session?: string; p_user: string }; Returns: Json };
       my_cv_export_count: { Args: { p_year: number }; Returns: number };
       my_profile: { Args: { p_year: number }; Returns: Json };
       my_session: { Args: Record<PropertyKey, never>; Returns: Json };

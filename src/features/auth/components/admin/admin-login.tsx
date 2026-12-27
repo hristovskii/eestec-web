@@ -11,10 +11,9 @@ import { Checkbox, ChoiceLabel } from '@/shared/ui/form/choice';
 import { FormField } from '@/shared/ui/form/form-field';
 import { Button } from '@/shared/ui/primitives/button';
 import { Input } from '@/shared/ui/primitives/input';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/ui/primitives/input-otp';
 
 import { requestPasswordReset, signInAdmin, verifyTwoFactor } from '../../actions/admin-sign-in';
-import { AdminAuthHeading, AdminAuthPanel, SubmitButton } from './admin-auth-panel';
+import { AdminAuthHeading, AdminAuthPanel, CodeField, SubmitButton } from './admin-auth-panel';
 
 type Step = 'signin' | 'forgot' | 'sent' | 'twofa' | 'backup' | 'unavailable';
 type Alert =
@@ -48,6 +47,7 @@ export function AdminLogin({
     {},
   );
   const [code, setCode] = React.useState('');
+  const [backupOnly, setBackupOnly] = React.useState(false);
   const [resendIn, setResendIn] = React.useState(RESEND_SECONDS);
   const [pending, startTransition] = React.useTransition();
   const passwordRef = React.useRef<HTMLInputElement>(null);
@@ -101,7 +101,11 @@ export function AdminLogin({
           router.refresh();
           return;
         case 'two_factor_required':
-          go('twofa');
+          setBackupOnly(!!outcome.backupOnly);
+          go(outcome.backupOnly ? 'backup' : 'twofa');
+          return;
+        case 'two_factor_setup_required':
+          router.replace('/admin/login/two-step');
           return;
         case 'unavailable':
           go('unavailable');
@@ -337,43 +341,11 @@ export function AdminLogin({
           <div className="flex flex-col gap-1">
             {heading(t('twoFactorTitle'))}
             <p className="text-small text-muted-ink">
-              {step === 'twofa' ? t('twoFactorText') : t('backupText')}
+              {step === 'twofa' ? t('twoFactorText') : t(backupOnly ? 'backupOnlyText' : 'backupText')}
             </p>
           </div>
           {step === 'twofa' ? (
-            <fieldset className="m-0 border-0 p-0">
-              <legend className="mb-1.5 p-0 text-small font-medium">{t('code')}</legend>
-              <InputOTP
-                ref={codeRef}
-                maxLength={6}
-                value={code}
-                onChange={setCode}
-                autoFocus
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                aria-invalid={fieldError.code ? true : undefined}
-                aria-describedby={fieldError.code ? 'admin-code-error' : undefined}
-              >
-                <InputOTPGroup>
-                  {[0, 1, 2, 3, 4, 5].map((index) => (
-                    <InputOTPSlot
-                      key={index}
-                      index={index}
-                      aria-invalid={fieldError.code ? true : undefined}
-                    />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
-              {fieldError.code && (
-                <span
-                  id="admin-code-error"
-                  className="mt-1.5 flex items-center gap-1.5 text-small font-medium text-brand-dark"
-                >
-                  <CircleAlert className="size-4" aria-hidden />
-                  {fieldError.code}
-                </span>
-              )}
-            </fieldset>
+            <CodeField ref={codeRef} value={code} onChange={setCode} error={fieldError.code} autoFocus />
           ) : (
             <FormField id="admin-backup" label={t('backupCode')} error={fieldError.code}>
               {(control) => (
@@ -391,13 +363,15 @@ export function AdminLogin({
           <SubmitButton pending={pending} disabled={code.trim().length < 6}>
             {t('verify')}
           </SubmitButton>
-          <button
-            type="button"
-            onClick={() => go(step === 'twofa' ? 'backup' : 'twofa')}
-            className="w-fit cursor-pointer text-small font-medium text-brand-dark underline"
-          >
-            {step === 'twofa' ? t('useBackup') : t('useAuthenticator')}
-          </button>
+          {!backupOnly && (
+            <button
+              type="button"
+              onClick={() => go(step === 'twofa' ? 'backup' : 'twofa')}
+              className="w-fit cursor-pointer text-small font-medium text-brand-dark underline"
+            >
+              {step === 'twofa' ? t('useBackup') : t('useAuthenticator')}
+            </button>
+          )}
         </form>
       )}
     </AdminAuthPanel>

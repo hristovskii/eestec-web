@@ -85,6 +85,7 @@ describe('AuthRepository (supabase, changing the password)', () => {
     ).toEqual({ status: 'ok' });
     expect((await repo.getAccountDetails(user.id))?.passwordChangedAt).toBe(NOW.toISOString());
     expect(await alive({ client })).toBe(true);
+    expect(await other.repo.getSession()).toBeNull();
     expect(await alive(other)).toBe(false);
     expect(await signIn(authBrowser(), user.email)).toBe('invalid');
     expect(await signIn(authBrowser(), user.email, NEW_PASSWORD)).toBe('signed_in');

@@ -23,6 +23,7 @@ import type { AuthRepository } from './auth.repository';
 import { createAccountMethods } from './auth.supabase-account';
 import { createFlowMethods, type FlowDeps } from './auth.supabase-flows';
 import { createInviteMethods } from './auth.supabase-invites';
+import { createTwoStepMethods } from './auth.supabase-two-step';
 import { createSignInMethods } from './auth.supabase-sign-in';
 
 // ─── What the SQL functions hand over (0025) ───
@@ -287,6 +288,7 @@ export function createSupabaseAuthRepository(
     // ─── Admin users & roles ───
     listAdmins: admins,
     ...createInviteMethods(deps, client, admins),
+    ...createTwoStepMethods(deps, client),
     async updateAdmin(userId, patch) {
       if (!isUuid(userId)) return null;
       const changed = unwrap(

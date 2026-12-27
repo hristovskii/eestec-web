@@ -31,6 +31,7 @@ export {
   getMockPersonaId,
   getPendingRegistrationSummary,
   getSession,
+  getTwoFactorSetup,
   listApprovedMemberIdentities,
   listMemberRegistrations,
   listMockPersonas,

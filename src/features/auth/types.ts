@@ -19,7 +19,10 @@ export type Session = {
 
 export type SignInResult =
   | { status: 'signed_in' }
-  | { status: 'two_factor_required' }
+  /** `backupOnly`: the authenticator was removed and no new one was finished, so only a backup code works. */
+  | { status: 'two_factor_required'; backupOnly?: boolean }
+  /** A super admin without an authenticator: /admin/login/two-step sets it up. */
+  | { status: 'two_factor_setup_required' }
   | { status: 'invalid'; attemptsLeft: number }
   | { status: 'locked'; until: string }
   /** Correct password, but the account has no admin role (members sign in on the main site). */
@@ -29,6 +32,19 @@ export type SignInResult =
 
 export type TwoFactorResult =
   { status: 'signed_in' } | { status: 'invalid' } | { status: 'expired' } | { status: 'unavailable' };
+
+/**
+ * Where a super admin stands on /admin/login/two-step. first: nothing is set up yet. backup: a backup code opened this
+ * session, a new authenticator may replace the old one. ready: signed in with 2-step.
+ */
+export type TwoFactorSetup = { mode: 'first' } | { mode: 'backup'; codesLeft: number } | { mode: 'ready' };
+
+/** `qr`: an image address (data:). `secret`: the same key as text, for typing it in. */
+export type TwoFactorStart = { status: 'started'; qr: string; secret: string } | { status: 'expired' };
+
+/** `backupCodes` are shown once; only their hashes are kept. */
+export type TwoFactorFinish =
+  { status: 'done'; backupCodes: string[] } | { status: 'invalid' } | { status: 'expired' };
 
 export type TwoFactorStatus = 'on' | 'off' | 'not_set_up';
 
