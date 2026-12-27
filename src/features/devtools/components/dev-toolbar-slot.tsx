@@ -1,8 +1,9 @@
 import 'server-only';
 
-import { getMockPersonaId, listMockMail, listMockPersonas } from '@/features/auth/server';
+import { getMockPersonaId, listMockPersonas } from '@/features/auth/server';
 import { env } from '@/shared/config/env';
 import { devSurfacesEnabled, isEnabled } from '@/shared/config/flags';
+import { listMail } from '@/shared/mail/mailbox';
 import { pinnedNow } from '@/shared/lib/now';
 
 import { DevToolbar } from './dev-toolbar';
@@ -16,9 +17,9 @@ export async function DevToolbarSlot() {
       currentPersonaId={await getMockPersonaId()}
       pinnedNow={pinnedNow()}
       phase2={isEnabled('phase2')}
-      mail={listMockMail()
+      mail={listMail()
         .slice(0, 6)
-        .map(({ id, to, kind, link, reason }) => ({ id, to, kind, link, reason }))}
+        .map(({ id, to, kind, link, quote }) => ({ id, to, kind, link, quote }))}
     />
   );
 }

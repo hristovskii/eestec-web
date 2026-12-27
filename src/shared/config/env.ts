@@ -11,6 +11,10 @@ const schema = z
     SUPABASE_URL: z.string().optional(),
     SUPABASE_ANON_KEY: z.string().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    // E-mail (Resend). Without a key nothing is sent; see shared/mail/send.ts.
+    RESEND_API_KEY: z.string().optional(),
+    // The sender, on a domain verified at Resend: "EESTEC LC Skopje <no-reply@eestec.mk>".
+    MAIL_FROM: z.string().optional(),
     // ISO date-time, or 'real' for the real clock. Default: the canvas moment (see shared/lib/clock).
     MOCK_NOW: z.string().optional(),
     MOCK_MULTIPLY: z.coerce.number().int().min(1).max(20).default(1),
@@ -22,6 +26,8 @@ const schema = z
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   })
   .superRefine((value, context) => {
+    if (value.RESEND_API_KEY && !value.MAIL_FROM)
+      context.addIssue({ code: 'custom', path: ['MAIL_FROM'], message: 'Required with RESEND_API_KEY' });
     if (value.DATA_SOURCE !== 'supabase') return;
     for (const key of ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'] as const) {
       if (!value[key]?.trim())

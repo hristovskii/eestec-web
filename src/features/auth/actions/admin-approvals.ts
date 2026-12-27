@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { recordActivity } from '@/features/activity/server';
 import { type ActionResult, ok } from '@/shared/forms/action-result';
 import { now } from '@/shared/lib/now';
+import { sendMail } from '@/shared/mail/send';
+import { localizedPath } from '@/shared/seo/alternates';
 
 import { authRepository } from '../data';
 import { authorize } from '../guards';
@@ -29,21 +31,30 @@ export async function decideRegistrations(input: unknown): Promise<ActionResult<
   const session = await authorize('edit', 'approvals');
   if (!session) return { ok: false, error: 'forbidden' };
   const repo = await authRepository();
+  const approve = parsed.data.decision === 'approve';
   let decided = 0;
   for (const userId of parsed.data.userIds) {
     const result = await repo.decideRegistration({
       userId,
       decision: parsed.data.decision,
       reason: parsed.data.reason,
-      notify: parsed.data.notify,
       now: now(),
     });
     if (result.status !== 'decided') continue;
     decided += 1;
+    const { name, email, locale, rejectionReason } = result.registration;
+    if (parsed.data.notify)
+      sendMail({
+        to: email,
+        kind: approve ? 'approved' : 'rejected',
+        locale,
+        name,
+        ...(approve ? { link: localizedPath('/login', locale) } : { quote: rejectionReason }),
+      });
     await recordActivity(session, {
-      action: parsed.data.decision === 'approve' ? 'approved' : 'rejected',
+      action: approve ? 'approved' : 'rejected',
       area: 'approvals',
-      target: `Member ${result.registration.name}`,
+      target: `Member ${name}`,
       href: '/admin/approvals?type=members',
     });
   }

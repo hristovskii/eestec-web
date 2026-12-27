@@ -140,6 +140,10 @@ stays until real auth replaces the mock sign-in.
 
 ### M22 jobs and e-mail
 
+Decided 2026-12-27 (D49): Resend, the database timer instead of Edge Functions, the CV export on Admin › Members, no event e-mails yet.
+Split into small PRs: **M22a** the e-mail service and the account, Memory and idea e-mails (done); **M22b** confirmations and copies
+of the public forms, board notifications for the inboxes; **M22c** scheduled jobs and file clean-up; **M22d** the board's CV export.
+
 Edge Functions/cron: revalidate, auto-close, retention (blank e-mails after `retentionMonths`, default 12, D17), delete expired
 `auth_links` and `login_lockouts`, `submission_log` older than 1 h (D28), orphan media/file cleanup and `storage_cleanup_queue`,
 unconfirmed registrations. Transactional e-mails (15 kinds in the mock mailbox `auth/data/mailbox.ts`, application confirmations,

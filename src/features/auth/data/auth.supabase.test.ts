@@ -20,7 +20,7 @@ const unused: FlowDeps = {
     throw new Error('not used');
   },
   rememberChoice: () => Promise.resolve(),
-  mail: () => Promise.resolve(),
+  mail: () => undefined,
 };
 const repoFor = (client: Client) => createSupabaseAuthRepository(client, 'session', unused);
 
@@ -155,7 +155,7 @@ describe('AuthRepository (supabase, who is signed in)', () => {
   });
 
   it('leaves deleting an account to its own port', async () => {
-    await expect(repoFor(anonClient()).deleteAccount({ userId: member.id, now: NOW })).rejects.toBeInstanceOf(
+    await expect(repoFor(anonClient()).deleteAccount({ userId: member.id })).rejects.toBeInstanceOf(
       NotImplementedError,
     );
   });

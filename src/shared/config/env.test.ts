@@ -7,6 +7,11 @@ describe('data source environment', () => {
     expect(parseEnv({}).DATA_SOURCE).toBe('mock');
   });
 
+  it('needs a sender with the e-mail key', () => {
+    expect(() => parseEnv({ RESEND_API_KEY: 'key' })).toThrow();
+    expect(parseEnv({ RESEND_API_KEY: 'key', MAIL_FROM: 'a@example.org' }).MAIL_FROM).toBe('a@example.org');
+  });
+
   it('requires server credentials only when Supabase is selected', () => {
     expect(() => parseEnv({ DATA_SOURCE: 'supabase' })).toThrow();
     expect(

@@ -4,7 +4,7 @@ import { resetMockStore } from '@/shared/data/mock/store';
 
 import { MOCK_PERSONA_COOKIE } from '../session-cookie';
 import { createMockAuthRepository } from './auth.mock';
-import { listMockMail } from './mailbox';
+import { listMail } from '@/shared/mail/mailbox';
 import { SAMPLE_PASSWORD, SAMPLE_TOTP_CODE } from './fixtures/personas';
 
 // A cookie jar standing in for next/headers, and a switch for the production gate.
@@ -174,7 +174,7 @@ describe('admin accounts (mock)', () => {
       managedEventIds: [],
       now,
     });
-    const link = listMockMail(email)[0]!.link!;
+    const link = listMail(email)[0]!.link!;
     expect(link).toMatch(/^\/admin\/login\/set-password\?token=/);
     const token = new URL(link, 'http://x').searchParams.get('token')!;
     const after = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
@@ -196,14 +196,14 @@ describe('admin accounts (mock)', () => {
   it('a withdrawn invite has a link that no longer works; a member is only told where to sign in', async () => {
     const repo = createMockAuthRepository();
     await repo.resendInvite('u-petar', now);
-    const link = listMockMail('petar.k@students.feit.ukim.edu.mk')[0]!.link!;
+    const link = listMail('petar.k@students.feit.ukim.edu.mk')[0]!.link!;
     await repo.removeAdmin('u-petar');
     const token = new URL(link, 'http://x').searchParams.get('token')!;
     expect((await repo.peekToken({ token, kind: 'reset', now })).state).toBe('expired');
 
     const email = 'marija.s@students.feit.ukim.edu.mk';
     await repo.inviteAdmin({ name: 'Marija', email, role: 'editor', managedEventIds: [], now });
-    expect(listMockMail(email)[0]).toMatchObject({ kind: 'invite', link: '/admin/login' });
+    expect(listMail(email)[0]).toMatchObject({ kind: 'invite_existing', link: '/admin/login' });
   });
 
   it('removes access: invites disappear, members keep their account', async () => {

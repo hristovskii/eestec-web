@@ -2,8 +2,14 @@
 
 import { z } from 'zod';
 
-import { currentMember, passwordFailure, verifyMemberPassword } from '@/features/auth/server';
+import {
+  currentMember,
+  getMemberRegistration,
+  passwordFailure,
+  verifyMemberPassword,
+} from '@/features/auth/server';
 import { type ActionResult, ok } from '@/shared/forms/action-result';
+import { sendMail } from '@/shared/mail/send';
 
 import { accountDeletion } from '../data';
 
@@ -32,15 +38,17 @@ export async function deleteMyAccount(input: unknown): Promise<ActionResult<{ fi
   const check = await verifyMemberPassword(session.userId, parsed.data.password);
   if (check.status !== 'ok') return passwordFailure(check, 'password');
 
+  const locale = (await getMemberRegistration(session.userId))?.locale ?? 'mk';
   const deleted = await (
     await accountDeletion()
   ).deleteAccount({
     userId: session.userId,
     name: session.name,
     email: session.email,
-    locale: 'mk',
+    locale,
     alsoDeleteMemories: parsed.data.alsoDeleteMemories,
   });
   if (deleted.status !== 'deleted') return { ok: false, error: 'unexpected' };
+  sendMail({ to: session.email, kind: 'deleted', locale, name: session.name });
   return ok({ firstName: session.name.split(' ')[0] ?? session.name });
 }

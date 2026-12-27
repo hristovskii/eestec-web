@@ -5,7 +5,7 @@ import { resetMockStore } from '@/shared/data/mock/store';
 import { MOCK_PERSONA_COOKIE } from '../session-cookie';
 import { createMockAuthRepository } from './auth.mock';
 import { SAMPLE_PASSWORD } from './fixtures/personas';
-import { listMockMail } from './mailbox';
+import { listMail } from '@/shared/mail/mailbox';
 
 const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({
@@ -50,7 +50,7 @@ describe('mock member accounts', () => {
       const repo = createMockAuthRepository();
       const result = await repo.registerMember(input);
       expect(result.status).toBe('registered');
-      const [mail] = listMockMail(input.email);
+      const [mail] = listMail(input.email);
       expect(mail?.kind).toBe('confirm');
       expect(mail?.link).toMatch(/^\/auth\/confirm\?token=/);
       expect(await repo.getSession()).toBeNull();
@@ -73,7 +73,7 @@ describe('mock member accounts', () => {
       await expect(repo.registerMember({ ...input, name: 'Ivo D.' })).resolves.toMatchObject({
         status: 'registered',
       });
-      expect(listMockMail(input.email).filter((mail) => mail.kind === 'confirm')).toHaveLength(2);
+      expect(listMail(input.email).filter((mail) => mail.kind === 'confirm')).toHaveLength(2);
     });
 
     it('is switched off where the mock sign-in is (production)', async () => {
@@ -88,7 +88,7 @@ describe('mock member accounts', () => {
     it('makes the account "pending approval" and signs the person in', async () => {
       const repo = createMockAuthRepository();
       await repo.registerMember(input);
-      const token = tokenOf(listMockMail(input.email)[0]?.link);
+      const token = tokenOf(listMail(input.email)[0]?.link);
       await expect(repo.confirmEmail({ token, now: later(60) })).resolves.toEqual({ status: 'confirmed' });
       const session = await repo.getSession();
       expect(session).toMatchObject({ name: 'Ivo Dimitrov', memberStatus: 'pending', adminRole: null });
@@ -101,7 +101,7 @@ describe('mock member accounts', () => {
     it('is expired after 24 hours, and for the sample expired link', async () => {
       const repo = createMockAuthRepository();
       await repo.registerMember(input);
-      const token = tokenOf(listMockMail(input.email)[0]?.link);
+      const token = tokenOf(listMail(input.email)[0]?.link);
       await expect(repo.confirmEmail({ token, now: later(24 * 60 + 1) })).resolves.toEqual({
         status: 'expired',
       });
@@ -114,9 +114,9 @@ describe('mock member accounts', () => {
     it('a new link replaces the old one', async () => {
       const repo = createMockAuthRepository();
       await repo.registerMember(input);
-      const first = tokenOf(listMockMail(input.email)[0]?.link);
+      const first = tokenOf(listMail(input.email)[0]?.link);
       await repo.resendConfirmation({ email: input.email, now: later(5) });
-      const second = tokenOf(listMockMail(input.email)[0]?.link);
+      const second = tokenOf(listMail(input.email)[0]?.link);
       expect(second).not.toBe(first);
       await expect(repo.confirmEmail({ token: first, now: later(6) })).resolves.toEqual({
         status: 'expired',
@@ -232,25 +232,25 @@ describe('mock member accounts', () => {
     it('sends a link to an account, nothing to anyone else, and answers the same', async () => {
       const repo = createMockAuthRepository();
       await expect(repo.requestPasswordReset({ email: 'nobody@example.com', now })).resolves.toBeUndefined();
-      expect(listMockMail('nobody@example.com')).toHaveLength(0);
+      expect(listMail('nobody@example.com')).toHaveLength(0);
       await repo.requestPasswordReset({ email, locale: 'mk', now });
-      expect(listMockMail(email)[0]?.kind).toBe('reset');
-      expect(listMockMail(email)[0]?.link).toMatch(/^\/reset-password\?token=/);
+      expect(listMail(email)[0]?.kind).toBe('reset');
+      expect(listMail(email)[0]?.link).toMatch(/^\/reset-password\?token=/);
       await repo.requestPasswordReset({ email, locale: 'en', now });
-      expect(listMockMail(email)[0]?.link).toMatch(/^\/en\/reset-password\?token=/);
+      expect(listMail(email)[0]?.link).toMatch(/^\/en\/reset-password\?token=/);
     });
 
     it('sends nothing to an account that is still waiting for its confirmation link', async () => {
       const repo = createMockAuthRepository();
       await repo.registerMember(input);
       await repo.requestPasswordReset({ email: input.email, now });
-      expect(listMockMail(input.email).filter((mail) => mail.kind === 'reset')).toHaveLength(0);
+      expect(listMail(input.email).filter((mail) => mail.kind === 'reset')).toHaveLength(0);
     });
 
     it('chooses a new password, signs the member in, and the old password stops working', async () => {
       const repo = createMockAuthRepository();
       await repo.requestPasswordReset({ email, now });
-      const token = tokenOf(listMockMail(email)[0]?.link);
+      const token = tokenOf(listMail(email)[0]?.link);
       await expect(repo.peekToken({ token, kind: 'reset', now: later(10) })).resolves.toMatchObject({
         state: 'valid',
         email,
@@ -295,7 +295,7 @@ describe('mock member accounts', () => {
         state: 'invalid',
       });
       await repo.requestPasswordReset({ email, now });
-      const token = tokenOf(listMockMail(email)[0]?.link);
+      const token = tokenOf(listMail(email)[0]?.link);
       await expect(repo.peekToken({ token, kind: 'reset', now: later(31) })).resolves.toEqual({
         state: 'expired',
       });
@@ -307,7 +307,7 @@ describe('mock member accounts', () => {
     it('does not sign a board account in after a reset (2-step stays)', async () => {
       const repo = createMockAuthRepository();
       await repo.requestPasswordReset({ email: 'ana.t@eestec.mk', now });
-      const token = tokenOf(listMockMail('ana.t@eestec.mk')[0]?.link);
+      const token = tokenOf(listMail('ana.t@eestec.mk')[0]?.link);
       await expect(repo.resetPassword({ token, password: 'new-lake-2027-x', now })).resolves.toEqual({
         status: 'ok',
         signedIn: false,
@@ -348,7 +348,7 @@ describe('mock member accounts', () => {
       expect(JSON.stringify(identities)).not.toMatch(/@|phone|password/i);
     });
 
-    it('approving makes the member active and e-mails them', async () => {
+    it('approving makes the member active', async () => {
       const repo = createMockAuthRepository();
       const result = await repo.decideRegistration({
         userId: 'u-elena',
@@ -357,7 +357,6 @@ describe('mock member accounts', () => {
         now,
       });
       expect(result).toMatchObject({ status: 'decided', registration: { status: 'active' } });
-      expect(listMockMail('elena.p@students.finki.ukim.mk')[0]).toMatchObject({ kind: 'approved' });
       await expect(
         repo.signInMember({
           email: 'elena.p@students.finki.ukim.mk',
@@ -369,17 +368,13 @@ describe('mock member accounts', () => {
       await expect(repo.pendingRegistrationSummary()).resolves.toMatchObject({ count: 1 });
     });
 
-    it('rejecting keeps the reason, e-mails it and shows it at sign-in', async () => {
+    it('rejecting keeps the reason and shows it at sign-in', async () => {
       const repo = createMockAuthRepository();
       await repo.decideRegistration({
         userId: 'u-daniel-feeit',
         decision: 'reject',
         reason: ' Not on our member list. ',
         now,
-      });
-      expect(listMockMail('daniel.ristov@students.feit.ukim.edu.mk')[0]).toMatchObject({
-        kind: 'rejected',
-        reason: 'Not on our member list.',
       });
       await expect(
         repo.signInMember({
@@ -389,22 +384,6 @@ describe('mock member accounts', () => {
           now,
         }),
       ).resolves.toEqual({ status: 'rejected', reason: 'Not on our member list.' });
-    });
-
-    it('sends no e-mail when the board turns "E-mail the reason" off', async () => {
-      const repo = createMockAuthRepository();
-      await repo.decideRegistration({
-        userId: 'u-daniel-feeit',
-        decision: 'reject',
-        reason: 'Duplicate',
-        notify: false,
-        now,
-      });
-      expect(listMockMail('daniel.ristov@students.feit.ukim.edu.mk')).toHaveLength(0);
-      await expect(repo.getRegistration('u-daniel-feeit')).resolves.toMatchObject({
-        status: 'rejected',
-        rejectionReason: 'Duplicate',
-      });
     });
 
     it('decides once, and knows who it does not know', async () => {
@@ -438,7 +417,7 @@ describe('mock member accounts', () => {
     async function member() {
       const repo = createMockAuthRepository();
       await repo.registerMember(input);
-      const mail = listMockMail(input.email)[0];
+      const mail = listMail(input.email)[0];
       await repo.confirmEmail({ token: tokenOf(mail?.link), now });
       const registration = (await repo.listRegistrations()).find((item) => item.email === input.email)!;
       return { repo, userId: registration.userId };
@@ -561,7 +540,7 @@ describe('mock member accounts', () => {
         repo.requestEmailChange({ userId, newEmail: fresh, password: input.password, locale: 'en', now }),
       ).resolves.toEqual({ status: 'sent' });
 
-      const [mail] = listMockMail(fresh);
+      const [mail] = listMail(fresh);
       expect(mail?.kind).toBe('email_change');
       expect(mail?.link).toMatch(/^\/auth\/confirm\?token=.+&type=email&lang=en$/);
       // Until the link is used, the old address stays.
@@ -583,27 +562,26 @@ describe('mock member accounts', () => {
       const { repo, userId } = await member();
       const fresh = 'ivo.late@students.feit.ukim.edu.mk';
       await repo.requestEmailChange({ userId, newEmail: fresh, password: input.password, locale: 'en', now });
-      const token = tokenOf(listMockMail(fresh)[0]?.link);
+      const token = tokenOf(listMail(fresh)[0]?.link);
       await expect(repo.confirmEmailChange({ token, now: later(24 * 60 + 1) })).resolves.toEqual({
         status: 'expired',
       });
     });
 
-    it('deletes the account and everything the sign-up stored, and says goodbye by e-mail', async () => {
+    it('deletes the account and everything the sign-up stored', async () => {
       const { repo, userId } = await member();
-      const result = await repo.deleteAccount({ userId, now: later(1) });
+      const result = await repo.deleteAccount({ userId });
       expect(result).toEqual({ status: 'deleted', name: 'Ivo Dimitrov', email: input.email, locale: 'en' });
       expect(await repo.getRegistration(userId)).toBeNull();
       expect(await repo.getAccountDetails(userId)).toBeNull();
-      expect(listMockMail(input.email)[0]?.kind).toBe('deleted');
-      await expect(repo.deleteAccount({ userId, now })).resolves.toEqual({ status: 'not_found' });
+      await expect(repo.deleteAccount({ userId })).resolves.toEqual({ status: 'not_found' });
       // The address can be used again.
       await expect(repo.registerMember(input)).resolves.toMatchObject({ status: 'registered' });
     });
 
     it('does not delete a board account here', async () => {
       const repo = createMockAuthRepository();
-      await expect(repo.deleteAccount({ userId: 'u-ana', now })).resolves.toEqual({ status: 'staff' });
+      await expect(repo.deleteAccount({ userId: 'u-ana' })).resolves.toEqual({ status: 'staff' });
     });
 
     it('exports what the account stores', async () => {

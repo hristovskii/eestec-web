@@ -1947,5 +1947,83 @@
       },
       "emailPlaceholder": "Only if you'd like a reply"
     }
+  },
+  "mail": {
+    "footer": "EESTEC LC Skopje · {site}",
+    "kinds": {
+      "confirm": {
+        "subject": "Confirm your e-mail",
+        "title": "Confirm your e-mail",
+        "text": "Thanks for signing up. Press the button to confirm that this address is yours.",
+        "button": "Confirm e-mail",
+        "note": "The link works for 24 hours. If you did not sign up, you can ignore this e-mail."
+      },
+      "reset": {
+        "subject": "Choose a new password",
+        "title": "Choose a new password",
+        "text": "Somebody asked for a new password for your account. If it was you, press the button.",
+        "button": "Choose a new password",
+        "note": "The link works for 30 minutes. If it was not you, you can ignore this e-mail: your password stays the same."
+      },
+      "email_change": {
+        "subject": "Confirm your new e-mail address",
+        "title": "Confirm your new e-mail address",
+        "text": "You asked to use this address for your account. Press the button to confirm it. Until then your old address stays.",
+        "button": "Confirm the new address",
+        "note": "The link works for 24 hours. If you did not ask for this, you can ignore this e-mail."
+      },
+      "approved": {
+        "subject": "Your member account is approved",
+        "title": "Your account is approved",
+        "text": "Hi {name}, the board approved your member account. Your profile is now active.",
+        "button": "Log in"
+      },
+      "rejected": {
+        "subject": "About your member account",
+        "title": "About your member account",
+        "text": "Hi {name}, the board did not approve your member account."
+      },
+      "deleted": {
+        "subject": "Your account is deleted",
+        "title": "Your account is deleted",
+        "text": "Hi {name}, your account was deleted, as you asked."
+      },
+      "memory_published": {
+        "subject": "Your Memory is live: “{title}”",
+        "title": "Your Memory is live!",
+        "text": "Hi {name}, the board approved “{title}”. It’s now on the site.",
+        "button": "Read and share it",
+        "note": "You can edit it any time from My profile."
+      },
+      "memory_rejected": {
+        "subject": "A few changes before we publish “{title}”",
+        "title": "A few changes before we publish",
+        "text": "Hi {name}, thanks for “{title}”. The board asked for this:",
+        "button": "Edit and resubmit"
+      },
+      "memory_changes_approved": {
+        "subject": "Your changes to “{title}” are live",
+        "title": "Your changes are live",
+        "text": "Hi {name}, the board approved your changes to “{title}”.",
+        "button": "Read and share it",
+        "note": "You can edit it any time from My profile."
+      },
+      "memory_changes_rejected": {
+        "subject": "A few changes before we publish your edits to “{title}”",
+        "title": "A few changes before we publish your edits",
+        "text": "Hi {name}, thanks for updating “{title}”. The published version stays as it is. The board asked for this:",
+        "button": "Edit and resubmit"
+      },
+      "idea_copy": {
+        "subject": "Your idea: {title}",
+        "title": "Thanks for your idea",
+        "text": "We received “{title}”. This is what you wrote:"
+      },
+      "feedback_copy": {
+        "subject": "Your feedback on {title}",
+        "title": "Thanks for your feedback",
+        "text": "We received your feedback on {title}. This is what you wrote:"
+      }
+    }
   }
 }

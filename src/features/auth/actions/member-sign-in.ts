@@ -11,6 +11,7 @@ import {
   resendConfirmationSchema,
   resetPasswordSchema,
 } from '../schemas/member-auth.schema';
+import { mayMailLink } from './mail-limit';
 import type { ResetPasswordResult, SignInMemberResult } from '../types';
 
 // /login, /forgot-password and /reset-password. The answers never say whether an e-mail has an account
@@ -32,14 +33,16 @@ export async function signInMember(input: unknown): Promise<ActionResult<SignInM
 export async function requestMemberPasswordReset(input: unknown): Promise<ActionResult> {
   const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  await (await authRepository()).requestPasswordReset({ ...parsed.data, now: now() });
+  if (await mayMailLink(parsed.data.email))
+    await (await authRepository()).requestPasswordReset({ ...parsed.data, now: now() });
   return ok(undefined);
 }
 
 export async function resendConfirmationEmail(input: unknown): Promise<ActionResult> {
   const parsed = resendConfirmationSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  await (await authRepository()).resendConfirmation({ ...parsed.data, now: now() });
+  if (await mayMailLink(parsed.data.email))
+    await (await authRepository()).resendConfirmation({ ...parsed.data, now: now() });
   return ok(undefined);
 }
 

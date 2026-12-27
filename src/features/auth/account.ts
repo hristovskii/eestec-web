@@ -55,7 +55,7 @@ export async function confirmEmailChange(token: string) {
 }
 
 export async function deleteMemberAccount(userId: string) {
-  return (await authRepository()).deleteAccount({ userId, now: now() });
+  return (await authRepository()).deleteAccount({ userId });
 }
 
 export async function exportMemberAccount(userId: string) {

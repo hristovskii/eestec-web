@@ -22,7 +22,7 @@ const unique = () => crypto.randomUUID().slice(0, 6);
 
 async function mailKinds(page: Page, email: string) {
   const response = await page.request.get(`/api/dev-mailbox?to=${encodeURIComponent(email)}`);
-  const { mail } = (await response.json()) as { mail: { kind: string; reason: string | null }[] };
+  const { mail } = (await response.json()) as { mail: { kind: string; quote: string | null }[] };
   return mail;
 }
 
@@ -138,7 +138,7 @@ test.describe('approvals: member registrations (M14d)', () => {
     await expect(toast(page, 'Registration rejected')).toBeVisible();
     await expect(queue(page).getByRole('link', { name: new RegExp(name) })).toHaveCount(0);
     const mail = (await mailKinds(page, email)).find((item) => item.kind === 'rejected');
-    expect(mail?.reason).toBe('Not on our member list. Write to us with your member number.');
+    expect(mail?.quote).toBe('Not on our member list. Write to us with your member number.');
 
     const member = await browser.newContext({ baseURL: `http://localhost:${PORT}` });
     const memberPage = await member.newPage();
