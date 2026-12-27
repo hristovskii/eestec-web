@@ -1,7 +1,7 @@
 # eestec.mk — project instructions for Claude Code
 
 It tells Claude Code how to build and change the site. `AGENTS.md` carries the same rules for other agents (Codex): keep the two in
-sync. **Current status and what is left: `docs/HANDOFF.md`.** Backend plan: `docs/M19-backend-plan.md`; SQL conventions: `supabase/AGENTS.md`.
+sync. **Current status and what is left: `docs/HANDOFF.md`; going live: `docs/LAUNCH.md`.** Backend plan: `docs/M19-backend-plan.md`; SQL conventions: `supabase/AGENTS.md`.
 
 ## What we are building
 
@@ -52,7 +52,7 @@ Also read before building: `docs/sample-data.md` (every kind of sample content a
 
 - `src/app/`: thin routes only. `src/features/<name>/`: one domain each (components, data, actions, schemas, types). `src/shared/`: design system, layout, lib, config, i18n.
 - Features expose `index.ts` (client-safe), `server.ts` (server-only), `admin.ts` (admin UI); no deep imports between features; `shared` never imports features.
-- Commands: `pnpm dev`, `pnpm check` (typecheck, lint, format, unit, i18n keys), `pnpm build` (must pass with no env vars), `pnpm e2e`; database (Docker): `pnpm db:start | db:reset | db:test | db:lint | db:types | db:stop`.
+- Commands: `pnpm dev`, `pnpm check` (typecheck, lint, format, unit, i18n keys), `pnpm build` (must pass with no env vars), `pnpm e2e`; database (Docker): `pnpm db:start | db:reset | db:test | db:lint | db:types | db:stop`; live site: `pnpm db:backup <folder outside the repo> | check:live <address>`.
 
 ## Working style
 

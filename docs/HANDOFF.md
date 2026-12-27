@@ -1,6 +1,6 @@
 # Handoff: where the project stands and what is left
 
-Written 2026-11-09 so another AI agent (Codex) or a person can continue without the earlier conversation; updated 2026-12-27 (M22 done, M23 next).
+Written 2026-11-09 so another AI agent (Codex) or a person can continue without the earlier conversation; updated 2026-12-27 (M23 part 1 done, going live next).
 Read this first, then `AGENTS.md` (rules), `docs/ARCHITECTURE.md` (decisions D1–D36, milestones §8, notes from building) and
 `docs/M19-backend-plan.md` (the backend plan with all research findings).
 
@@ -14,7 +14,7 @@ Keep this file current: when a milestone or sub-PR merges, update "Status", "Wha
 - **CI** runs e2e in four shards since PR #59 (commit `ed9e96e`, about 5 minutes instead of 16). That PR also hardened the
   `admin-home` spec ("hides a section…"): it now waits for the public page and restores the Home layout on failure. Before that fix a
   failed first attempt poisoned its own retry and the Memories-on-Home spec. Check open PRs with `gh pr list`.
-- **M19 to M22** (database, a Supabase implementation of every repository, Supabase Auth, e-mails and scheduled jobs) are done. **Next: M23**, the launch.
+- **M19 to M22** (database, a Supabase implementation of every repository, Supabase Auth, e-mails and scheduled jobs) are done, and so is the code for the launch (M23, part 1). **Next: going live**, `docs/LAUNCH.md`.
 - The app runs on mocks by default (`DATA_SOURCE=mock`); with `DATA_SOURCE=supabase` the site builds and runs on a database (`pnpm smoke:supabase`).
 - The owner reviews each finished milestone: stop at the end of a milestone with a report and wait for "go" (see §6).
 
@@ -23,7 +23,7 @@ Keep this file current: when a milestone or sub-PR merges, update "Status", "Wha
 ```bash
 nvm use                      # Node 24 (.nvmrc); pnpm 11
 pnpm install
-pnpm check                   # typecheck, lint, format, 604 unit tests, i18n keys (must be green)
+pnpm check                   # typecheck, lint, format, unit tests, i18n keys (must be green)
 pnpm dev                     # http://localhost:3000, lab at /design-system
 
 # Backend (needs Docker running)
@@ -71,7 +71,7 @@ pnpm db:stop
 | M20          | `*.supabase.ts` repositories per feature; contract suites green against local Supabase                | **done** (11 small PRs: a clients and harness, b simple content, c settings/partners/media, d events, e applications, f inboxes, g members, h memories and ideas, i auth subset and deletion port)                                                                        | M20a #63, M20b #64, M20c #65, M20d #66, M20e #67, M20f #68, M20g #69, M20g2 #70, M20h #71, M20h2 #72, M20i #73 |
 | M21          | Supabase Auth, MFA, lockout use, invites, own e-mail links, role claims                               | done: **M21a** sign-in, sign-out, lockout, 2-step code (done, #74), public pages on a database (done, #75); **M21b** 2-step set-up + backup codes (done); **M21c** registration, confirm and reset links (done, #76); **M21d** password and e-mail change, invites (done) | —                                                                                                              |
 | M22          | Database timer, transactional e-mail, CV export + log, orphan-file cleanup                            | done (22a to 22d, D49)                                                                                                                                                                                                                                                    |
-| M23          | Launch: Phase 1 flags in production, board enters content, purge sample data, go live, enable Phase 2 | todo (mostly owner/board work)                                                                                                                                                                                                                                            | —                                                                                                              |
+| M23          | Launch: Phase 1 flags in production, board enters content, purge sample data, go live, enable Phase 2 | code done; going live is left (LAUNCH.md)                                                                                                                                                                                                                                 | —                                                                                                              |
 
 ## 4. What M19a delivered (read the code, not just this list)
 
@@ -144,30 +144,19 @@ Decided 2026-12-27 (D49): Resend, the database timer instead of Edge Functions, 
 Split into small PRs: **M22a** the e-mail service and the account, Memory and idea e-mails (done); **M22b** confirmations and copies
 of the public forms, board notifications for the inboxes (done); **M22c** scheduled jobs and file clean-up (done); **M22d** the board's CV export (done).
 
-How it works: ARCHITECTURE, "Notes from building (M22a)" to "(M22d)". Left for the owner: the steps under M23 (e-mail account, job secret).
+How it works: ARCHITECTURE, "Notes from building (M22a)" to "(M22d)". Left for the owner: the accounts and secrets in `docs/LAUNCH.md`.
 
 ### M23 launch
 
-Phase 1 flags in production, board enters real content, replace everything in `docs/sample-data.md`, run `purge_sample_data()`,
-review `docs/i18n-review.md` with a native reviewer, go live, then enable Phase 2 (`FEATURE_FLAGS=phase2`).
-
-- **The first super admin** of the live project cannot be invited by anybody: make the Auth account (e-mail confirmed, no password) and its `admin_roles` row (`super_admin`) by hand, then the person uses "Forgot password?" at `/admin/login` (needs the M22 e-mails) and sets up 2-step at the first sign-in. Invite a second super admin right after: only another super admin can help somebody who lost both the phone and the backup codes.
-- **Spam:** the public forms now send e-mail. The honeypot and the time check do not stop a script; the owner launches without Turnstile (D50, 2026-12-27).
-- **Scheduled jobs:** once per live project, set `JOBS_SECRET` (32+ random characters) on the site and run this in the SQL editor with the same text; without it unused files stay and interrupted account deletions are not finished:
-
-  ```sql
-  select vault.create_secret('https://eestec.mk', 'site_url');
-  select vault.create_secret('<the text of JOBS_SECRET>', 'jobs_secret');
-  ```
-
-- **E-mail:** the owner makes the Resend account, verifies the domain and sets `RESEND_API_KEY`, `MAIL_FROM` and `NEXT_PUBLIC_SITE_URL` in production.
-- **Auth's sign-in rate limit:** every sign-in comes from our server's address, so Supabase's per-address limits count all people together. Check and raise them in the live project before launch.
+Decided 2026-12-27 (D50). Part 1 (the code) is five small PRs: **M23a** photos and uploads from the live storage, **M23b** the safe
+purge, **M23c** Admin › Settings › Sample content, **M23d** backup, live check and the after-purge smoke test, **M23e** the guide.
+Part 2 is going live, together with the owner and the board: **`docs/LAUNCH.md`**, step by step. Nothing of part 2 is done yet: there is no
+live database, no hosting project and no e-mail account. Ask the owner before any command that touches a live service.
 
 ### Other open items
 
 - Macedonian strings drafted by the assistant await the owner's review: `docs/i18n-review.md` (about 30 open rows; ти/Вие, борд/одбор).
 - Sample content has known flaws the board must fix (invented quotes, the 600 MKD fee, …): `docs/sample-data.md`.
-- Vercel plan (Hobby allows one team member; image optimization quotas) is unconfirmed (ARCHITECTURE §9 risks).
 - Owner-confirmed M19 choices (re-confirmed 2026-11-21): remove board seats on account deletion; keep former organizers' assignments without management access; count accepted applications to ended events as Attended; hide feedback sender identity from event managers; clear identity from retained ideas and feedback on account deletion; private authorized avatars and unpublished Memory photos; reject uploaded SVG. Decide inactive/hidden/rejected member sign-in in M21.
 - Submission RPCs are service-role only (D31, D32): M20 must call them after Server Action spam/consent checks and supply only a verified profile ID. Migration `0004` fixes M19a PUBLIC function defaults; test helpers explicitly grant their temporary functions to test roles.
 - Event managers get no feedback photos (D33). The purge is for a super admin with 2-step (D34).
