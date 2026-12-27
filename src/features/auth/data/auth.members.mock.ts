@@ -10,7 +10,7 @@ import { localizedPath } from '@/shared/seo/alternates';
 import { mockSignInBlocked } from '../availability';
 import { type AttemptLog, emptyLog, lockState, recordFailure } from '../domain/lockout';
 import { linkFor } from '../domain/links';
-import { newToken, type TokenRecord, tokenState } from '../domain/tokens';
+import { INVITE_TTL_MS, newToken, type TokenRecord, tokenState } from '../domain/tokens';
 import type {
   AccountDetails,
   AccountDetailsPatch,
@@ -96,12 +96,12 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
     return own ? own === hash(password, account.userId) : password === SAMPLE_PASSWORD;
   };
 
-  const issue = (kind: TokenKind, who: { userId: string; email: string }, now: Date) => {
+  const issue = (kind: TokenKind, who: { userId: string; email: string }, now: Date, ttlMs?: number) => {
     // A new link replaces the older unused ones of the same kind.
     store.tokens = store.tokens.filter(
       (token) => !(token.userId === who.userId && token.kind === kind && token.usedAt === null),
     );
-    const record = newToken(kind, who, now);
+    const record = newToken(kind, who, now, ttlMs);
     store.tokens.push(record);
     return record;
   };
@@ -113,6 +113,37 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       kind: 'confirm',
       subject: 'Confirm your e-mail',
       link: linkFor('confirm', token.token, registration.locale),
+      reason: null,
+      sentAt: now.toISOString(),
+    });
+  };
+
+  /** The first proof of the address: the person now waits for the board. */
+  const confirmRegistration = (registration: MemberRegistration, account: AccountRecord, now: Date) => {
+    registration.status = 'pending';
+    registration.confirmedAt = now.toISOString();
+    account.memberStatus = 'pending';
+    account.username = usernameFor(account.name);
+    account.headline = `${registration.faculty} · ${YEAR_LABEL[registration.year]}`;
+  };
+
+  /**
+   * An invited person chooses a password with a link that works for 7 days; someone with an account already signs in
+   * as they always did, so their e-mail only says where.
+   */
+  const sendInvite = (account: AccountRecord, now: Date) => {
+    const waiting = registrationOf(account.userId)?.status === 'awaiting_confirmation';
+    // Whoever signed up with this address never proved it is theirs: their password must not open the admin.
+    if (waiting) store.passwords[account.userId] = hash(crypto.randomUUID(), account.userId);
+    const link =
+      account.status === 'invited' || waiting
+        ? linkFor('reset', issue('reset', account, now, INVITE_TTL_MS).token, 'en', true)
+        : '/admin/login';
+    sendMockMail({
+      to: account.email,
+      kind: 'invite',
+      subject: 'You are invited to the eestec.mk admin',
+      link,
       reason: null,
       sentAt: now.toISOString(),
     });
@@ -132,10 +163,12 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
     if (state !== 'valid' || !record) return { state: state === 'valid' ? 'invalid' : state };
     const account = accounts.find((item) => item.userId === record.userId);
     const registration = registrationOf(record.userId);
+    // A withdrawn invite: the account went with it.
+    if (!account) return { state: 'expired' };
     return {
       state: 'valid',
       email: record.email,
-      name: account?.name ?? registration?.name ?? '',
+      name: account.name,
       locale: registration?.locale ?? 'mk',
     };
   };
@@ -173,7 +206,7 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
     };
   };
 
-  return {
+  const methods = {
     getAccountDetails(userId: string): Promise<AccountDetails | null> {
       return Promise.resolve(detailsOf(userId));
     },
@@ -334,7 +367,8 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       const existing = accountByEmail(input.email);
       const earlier = existing ? registrationOf(existing.userId) : undefined;
       // Still waiting for the e-mail link: "Wrong e-mail? Change it" and sending again is allowed.
-      if (existing && earlier?.status !== 'awaiting_confirmation')
+      // Never with a board role: a stranger could set the password of somebody who was just invited.
+      if (existing && (earlier?.status !== 'awaiting_confirmation' || existing.adminRole))
         return Promise.resolve({ status: 'email_taken' });
 
       const photoId = input.photo ? saveMockMemberPhoto(input.photo) : null;
@@ -397,13 +431,7 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       const registration = registrationOf(record.userId);
       const account = accounts.find((item) => item.userId === record.userId);
       if (!registration || !account) return { status: 'expired' };
-      if (registration.status === 'awaiting_confirmation') {
-        registration.status = 'pending';
-        registration.confirmedAt = now.toISOString();
-        account.memberStatus = 'pending';
-        account.username = usernameFor(account.name);
-        account.headline = `${registration.faculty} · ${YEAR_LABEL[registration.year]}`;
-      }
+      if (registration.status === 'awaiting_confirmation') confirmRegistration(registration, account, now);
       if (account.personaId) await setSession(account.personaId, false);
       return { status: 'confirmed' };
     },
@@ -466,8 +494,10 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       const account = accountByEmail(email);
       const registration = account ? registrationOf(account.userId) : undefined;
       // Unknown, unconfirmed or rejected: nothing is sent, and the answer is the same as for anyone.
-      if (!account || account.status !== 'active') return Promise.resolve();
+      if (!account) return Promise.resolve();
+      // (An invited person may ask for a new link.)
       if (
+        !account.adminRole &&
         registration &&
         (registration.status === 'awaiting_confirmation' || registration.status === 'rejected')
       )
@@ -477,7 +507,7 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
         to: account.email,
         kind: 'reset',
         subject: 'Choose a new password',
-        link: linkFor('reset', token.token, locale ?? registration?.locale ?? 'mk'),
+        link: linkFor('reset', token.token, locale ?? registration?.locale ?? 'mk', !!account.adminRole),
         reason: null,
         sentAt: now.toISOString(),
       });
@@ -504,6 +534,11 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       record.usedAt = now.toISOString();
       store.passwords[account.userId] = hash(password, account.userId);
       delete attempts.byEmail[account.email.toLowerCase()];
+      // The link came by e-mail, so it proves the address: an invite is accepted, a sign-up is confirmed.
+      account.status = 'active';
+      account.personaId ??= `m-${account.userId}`;
+      const registration = registrationOf(account.userId);
+      if (registration?.status === 'awaiting_confirmation') confirmRegistration(registration, account, now);
       // Signing in again everywhere is what the backend does; here only this browser is signed in.
       if (account.adminRole || !account.memberStatus || !account.personaId)
         return { status: 'ok', signedIn: false };
@@ -599,4 +634,5 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       return Promise.resolve({ count: pending.length, oldestAt: oldest });
     },
   } satisfies Partial<AuthRepository>;
+  return { methods, passwordMatches, sendInvite };
 }

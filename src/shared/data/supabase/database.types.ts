@@ -2527,6 +2527,17 @@ export type Database = {
         Returns: string;
       };
       admin_accounts: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_add_role: {
+        Args: {
+          p_events: string[];
+          p_name: string;
+          p_now: string;
+          p_role: Database['public']['Enums']['admin_role'];
+          p_user: string;
+        };
+        Returns: boolean;
+      };
+      admin_mark_invited: { Args: { p_now: string; p_user: string }; Returns: boolean };
       admin_remove_role: { Args: { p_user: string }; Returns: boolean };
       admin_save_member: { Args: { p_edit: Json; p_now?: string; p_user: string }; Returns: boolean };
       admin_update_role: {

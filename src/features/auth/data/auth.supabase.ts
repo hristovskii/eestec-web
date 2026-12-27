@@ -22,6 +22,7 @@ import { MEMBER_YEARS } from '../types';
 import type { AuthRepository } from './auth.repository';
 import { createAccountMethods } from './auth.supabase-account';
 import { createFlowMethods, type FlowDeps } from './auth.supabase-flows';
+import { createInviteMethods } from './auth.supabase-invites';
 import { createSignInMethods } from './auth.supabase-sign-in';
 
 // ─── What the SQL functions hand over (0025) ───
@@ -143,14 +144,10 @@ const toDetails = (userId: string, row: DetailsJson): AccountDetails => ({
   passwordChangedAt: isoOrNull(row.password_changed_at),
 });
 
-/** What M21 has not built yet says so instead of guessing. */
-const notYet = (what: string) => () =>
-  Promise.reject(new NotImplementedError(`auth.${what} comes with the sign-in flows (M21)`));
-
 /**
  * Auth on a database, the part that only reads or changes what exists: who is signed in, the registrations the board
- * decides, a member's account details and the board's accounts and roles. Signing in and out, links and
- * passwords are in the `auth.supabase-*` files next to this one; deleting an account is the account-deletion port (`members/data/account-deletion.ts`).
+ * decides, a member's account details and the board's accounts and roles. Signing in and out, links,
+ * passwords and invites are in the `auth.supabase-*` files next to this one; deleting an account is the account-deletion port (`members/data/account-deletion.ts`).
  */
 export function createSupabaseAuthRepository(
   client: DbClient,
@@ -289,7 +286,7 @@ export function createSupabaseAuthRepository(
 
     // ─── Admin users & roles ───
     listAdmins: admins,
-    inviteAdmin: notYet('inviteAdmin'),
+    ...createInviteMethods(deps, client, admins),
     async updateAdmin(userId, patch) {
       if (!isUuid(userId)) return null;
       const changed = unwrap(
@@ -301,9 +298,5 @@ export function createSupabaseAuthRepository(
       );
       return changed ? ((await admins()).find((account) => account.userId === userId) ?? null) : null;
     },
-    async removeAdmin(userId) {
-      return isUuid(userId) ? unwrap(await client.rpc('admin_remove_role', { p_user: userId })) : false;
-    },
-    resendInvite: notYet('resendInvite'),
   };
 }

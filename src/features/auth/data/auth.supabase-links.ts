@@ -6,13 +6,13 @@ import type { DbClient } from '@/shared/data/supabase/clients';
 import { unwrap } from '@/shared/data/supabase/errors';
 
 import { linkFor } from '../domain/links';
-import { newToken } from '../domain/tokens';
+import { INVITE_TTL_MS, newToken } from '../domain/tokens';
 import type { TokenKind } from '../types';
 
 /** An e-mail the account flows need sent. The service that sends them is M22; until then the app wiring decides. */
 export type AuthMail = {
   to: string;
-  kind: TokenKind;
+  kind: TokenKind | 'invite';
   subject: string;
   /** The address of the button ("/auth/confirm?token=…"). */
   link: string;
@@ -31,10 +31,11 @@ export type AccountState = {
   deleting: boolean;
 };
 
-const SUBJECT: Record<TokenKind, string> = {
+const SUBJECT: Record<AuthMail['kind'], string> = {
   confirm: 'Confirm your e-mail',
   reset: 'Choose a new password',
   email_change: 'Confirm your new e-mail address',
+  invite: 'You are invited to the eestec.mk admin',
 };
 
 /** Only a hash of a link's token is stored: a copy of the table opens nothing. */
@@ -46,16 +47,18 @@ export const accountState = async (deps: Pick<LinkDeps, 'service'>, email: strin
 
 /**
  * Makes a link for the person and sends it. A new link replaces the older unused ones of that kind. For an e-mail
- * change `who.email` is the new address: it gets the link and is kept with it.
+ * change `who.email` is the new address: it gets the link and is kept with it. An invite is a reset link that works
+ * for 7 days. `board`: the person has an admin role, so the link opens in the admin.
  */
 export async function sendLink(
   deps: LinkDeps,
-  kind: TokenKind,
+  mail: AuthMail['kind'],
   who: { userId: string; email: string },
-  locale: 'mk' | 'en',
-  now: Date,
+  { locale, now, board = false }: { locale: 'mk' | 'en'; now: Date; board?: boolean },
 ) {
-  const record = newToken(kind, who, now);
+  const invite = mail === 'invite';
+  const kind = invite ? 'reset' : mail;
+  const record = newToken(kind, who, now, invite ? INVITE_TTL_MS : undefined);
   unwrap(
     await deps.service().rpc('auth_link_issue', {
       p_user: who.userId,
@@ -67,9 +70,9 @@ export async function sendLink(
   );
   await deps.mail({
     to: who.email,
-    kind,
-    subject: SUBJECT[kind],
-    link: linkFor(kind, record.token, locale),
+    kind: mail,
+    subject: SUBJECT[mail],
+    link: linkFor(kind, record.token, locale, board || invite),
     sentAt: now.toISOString(),
   });
 }
