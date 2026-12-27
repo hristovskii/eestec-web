@@ -154,12 +154,8 @@ describe('AuthRepository (supabase, who is signed in)', () => {
     await serviceClient().from('account_deletion_jobs').delete().eq('user_id', user.id);
   });
 
-  it('leaves invites to M21 and deleting an account to its own port', async () => {
-    const repo = repoFor(anonClient());
-    await expect(
-      repo.inviteAdmin({ name: 'A B', email: 'a@b.c', role: 'editor', managedEventIds: [], now: NOW }),
-    ).rejects.toBeInstanceOf(NotImplementedError);
-    await expect(repo.deleteAccount({ userId: member.id, now: NOW })).rejects.toBeInstanceOf(
+  it('leaves deleting an account to its own port', async () => {
+    await expect(repoFor(anonClient()).deleteAccount({ userId: member.id, now: NOW })).rejects.toBeInstanceOf(
       NotImplementedError,
     );
   });
@@ -391,7 +387,11 @@ describe('AuthRepository (supabase, Admin users and roles)', () => {
 
   it('removes board access and leaves the member account', async () => {
     const person = await track(createTestUser({ role: 'editor', member: 'active', name: 'Leaving Board' }));
-    const repo = repoFor(superAdmin.client('aal2'));
+    // (Their authenticators are removed with Auth's admin API.)
+    const repo = createSupabaseAuthRepository(superAdmin.client('aal2'), 'session', {
+      ...unused,
+      service: serviceClient,
+    });
     expect(await repo.removeAdmin(person.id)).toBe(true);
     expect(await repo.removeAdmin(person.id)).toBe(false);
     expect(await repoFor(person.client()).getSession()).toMatchObject({

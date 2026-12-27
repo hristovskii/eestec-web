@@ -7,6 +7,9 @@ export const TOKEN_TTL_MS: Record<TokenKind, number> = {
   email_change: 24 * 60 * 60_000,
 };
 
+/** An invite to the admin is a reset link that works longer (owner, 2026-12-27): the person has no password yet. */
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
+
 export type TokenRecord = {
   token: string;
   kind: TokenKind;
@@ -26,13 +29,18 @@ export function tokenState(record: TokenRecord | undefined, kind: TokenKind, now
   return new Date(record.expiresAt).getTime() > now.getTime() ? 'valid' : 'expired';
 }
 
-export function newToken(kind: TokenKind, who: { userId: string; email: string }, now: Date): TokenRecord {
+export function newToken(
+  kind: TokenKind,
+  who: { userId: string; email: string },
+  now: Date,
+  ttlMs: number = TOKEN_TTL_MS[kind],
+): TokenRecord {
   return {
     token: `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', ''),
     kind,
     userId: who.userId,
     email: who.email,
-    expiresAt: new Date(now.getTime() + TOKEN_TTL_MS[kind]).toISOString(),
+    expiresAt: new Date(now.getTime() + ttlMs).toISOString(),
     usedAt: null,
   };
 }

@@ -4,6 +4,7 @@ import { resetMockStore } from '@/shared/data/mock/store';
 
 import { MOCK_PERSONA_COOKIE } from '../session-cookie';
 import { createMockAuthRepository } from './auth.mock';
+import { listMockMail } from './mailbox';
 import { SAMPLE_PASSWORD, SAMPLE_TOTP_CODE } from './fixtures/personas';
 
 // A cookie jar standing in for next/headers, and a switch for the production gate.
@@ -132,6 +133,48 @@ describe('admin accounts (mock)', () => {
     await expect(
       repo.inviteAdmin({ name: 'Ana', email: 'ANA.T@eestec.mk', role: 'editor', managedEventIds: [], now }),
     ).resolves.toEqual({ status: 'already_admin' });
+  });
+
+  it('an invite is a link that works for 7 days: a password, then the admin', async () => {
+    const repo = createMockAuthRepository();
+    const email = 'nikola.p@eestec.mk';
+    const invited = await repo.inviteAdmin({
+      name: 'Nikola Petrov',
+      email,
+      role: 'editor',
+      managedEventIds: [],
+      now,
+    });
+    const link = listMockMail(email)[0]!.link!;
+    expect(link).toMatch(/^\/admin\/login\/set-password\?token=/);
+    const token = new URL(link, 'http://x').searchParams.get('token')!;
+    const after = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60_000);
+    expect((await repo.peekToken({ token, kind: 'reset', now: after(6.9) })).state).toBe('valid');
+    expect((await repo.peekToken({ token, kind: 'reset', now: after(7.1) })).state).toBe('expired');
+
+    const password = 'my very own words 7';
+    await expect(repo.resetPassword({ token, password, now })).resolves.toEqual({
+      status: 'ok',
+      signedIn: false,
+    });
+    const signIn = (typed: string) => repo.signInAdmin({ email, password: typed, remember: false, now });
+    await expect(signIn(SAMPLE_PASSWORD)).resolves.toMatchObject({ status: 'invalid' });
+    await expect(signIn(password)).resolves.toEqual({ status: 'signed_in' });
+    const userId = invited.status === 'invited' ? invited.account.userId : '';
+    await expect(repo.getSession()).resolves.toMatchObject({ userId, adminRole: 'editor' });
+  });
+
+  it('a withdrawn invite has a link that no longer works; a member is only told where to sign in', async () => {
+    const repo = createMockAuthRepository();
+    await repo.resendInvite('u-petar', now);
+    const link = listMockMail('petar.k@students.feit.ukim.edu.mk')[0]!.link!;
+    await repo.removeAdmin('u-petar');
+    const token = new URL(link, 'http://x').searchParams.get('token')!;
+    expect((await repo.peekToken({ token, kind: 'reset', now })).state).toBe('expired');
+
+    const email = 'marija.s@students.feit.ukim.edu.mk';
+    await repo.inviteAdmin({ name: 'Marija', email, role: 'editor', managedEventIds: [], now });
+    expect(listMockMail(email)[0]).toMatchObject({ kind: 'invite', link: '/admin/login' });
   });
 
   it('removes access: invites disappear, members keep their account', async () => {

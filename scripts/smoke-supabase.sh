@@ -26,6 +26,7 @@ done
 failed=0
 for route in / /en /events /upcoming /journey /partners /join /contact /privacy /members /memories /submit \
   /login /register /forgot-password /en/events /en/partners /en/journey /en/join /en/submit /admin/login \
+  /admin/login/set-password \
   /sitemap.xml /robots.txt; do
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "http://localhost:$PORT$route")
   if [ "$code" != "200" ]; then echo "FAIL $code $route"; failed=1; else echo "ok   $code $route"; fi

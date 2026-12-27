@@ -66,7 +66,7 @@ export function createAccountMethods(
       const email = newEmail.trim().toLowerCase();
       if (email === checked.email.toLowerCase()) return { status: 'same' };
       if (await accountState(deps, email)) return { status: 'email_taken' };
-      await sendLink(deps, 'email_change', { userId, email }, locale, now);
+      await sendLink(deps, 'email_change', { userId, email }, { locale, now });
       return { status: 'sent' };
     },
 

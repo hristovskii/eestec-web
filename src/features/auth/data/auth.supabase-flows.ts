@@ -70,8 +70,9 @@ export function createFlowMethods(
       const service = deps.service();
       const email = normalized(input.email);
       const existing = await accountState(deps, email);
-      // Taken, unless the person never used the link of an earlier try ("wrong e-mail? change it").
-      if (existing && (existing.confirmed || !existing.registered || existing.deleting))
+      // Taken, unless the person never used the link of an earlier try ("wrong e-mail? change it"). Never with a board
+      // role: a stranger could otherwise set the password of somebody who was just invited.
+      if (existing && (existing.confirmed || !existing.registered || existing.has_role || existing.deleting))
         return { status: 'email_taken' };
 
       let userId: string;
@@ -136,7 +137,7 @@ export function createFlowMethods(
         if (isDataError(error, 'conflict')) return { status: 'email_taken' };
         throw error;
       }
-      await sendLink(deps, 'confirm', { userId, email }, input.locale, input.now);
+      await sendLink(deps, 'confirm', { userId, email }, { locale: input.locale, now: input.now });
       return { status: 'registered', userId };
     },
 
@@ -167,22 +168,22 @@ export function createFlowMethods(
         deps,
         'confirm',
         { userId: found.user_id, email: found.email },
-        await localeOf(found.user_id),
-        now,
+        { locale: await localeOf(found.user_id), now },
       );
     },
 
     async requestPasswordReset({ email, locale, now }) {
       const found = await accountState(deps, email);
-      // Unknown, unconfirmed, rejected or leaving: nothing is sent, and the answer is the same as for anyone.
-      if (!found || !found.confirmed || found.deleting || found.profile_status === 'rejected') return;
-      if (!found.registered && !found.has_role) return;
+      // Unknown, unconfirmed, rejected or leaving: nothing is sent, and the answer is the same as for anyone. An invited
+      // person is not confirmed yet, but may ask for a new link.
+      if (!found || found.deleting) return;
+      if (!found.has_role && (!found.confirmed || !found.registered || found.profile_status === 'rejected'))
+        return;
       await sendLink(
         deps,
         'reset',
         { userId: found.user_id, email: found.email },
-        locale ?? (await localeOf(found.user_id)),
-        now,
+        { locale: locale ?? (await localeOf(found.user_id)), now, board: found.has_role },
       );
     },
 
@@ -199,7 +200,11 @@ export function createFlowMethods(
       if (seen.state !== 'valid') return { status: 'expired' };
       const userId = await redeemLink(deps, 'reset', token, now);
       if (!userId) return { status: 'expired' };
-      const changed = await service.auth.admin.updateUserById(userId, { password });
+      const changed = await service.auth.admin.updateUserById(userId, {
+        password,
+        // The link came by e-mail, so it proves the address (an invited person has no other link).
+        email_confirm: true,
+      });
       if (changed.error) throw changed.error;
       unwrap(await service.rpc('password_reset_done', { p_user: userId, p_now: now.toISOString() }));
 

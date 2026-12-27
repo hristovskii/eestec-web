@@ -13,6 +13,7 @@ export type MockMailKind =
   | 'rejected'
   | 'email_change'
   | 'deleted'
+  | 'invite'
   // Memories (M17): the board's decision on a Memory or on changes to a published one.
   | 'memory_published'
   | 'memory_rejected'

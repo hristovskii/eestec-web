@@ -49,6 +49,27 @@
       "lockedText": "Too many wrong tries. You can try again after {time}, or reset your password.",
       "notStaffTitle": "This account has no admin access",
       "notStaffText": "Members sign in on the main site. Ask a super admin if you should have access."
+    },
+    "setPassword": {
+      "title": "Choose your password",
+      "text": "For {email}. You sign in to the admin with it.",
+      "password": "New password",
+      "help": "At least 10 characters, without your name or e-mail.",
+      "strength": "Strength: {level, select, weak {Weak} fair {Fair} good {Good} other {Strong}}",
+      "save": "Save password",
+      "savedTitle": "Password saved",
+      "savedText": "Sign in with your e-mail and the new password.",
+      "signIn": "Go to sign in",
+      "expiredTitle": "This link has expired",
+      "expiredText": "Invites work for 7 days and reset links for 30 minutes, and each works once. Ask for a new one if you still need to set a password.",
+      "newLink": "Send a new link",
+      "errors": {
+        "required": "Enter a new password",
+        "passwordShort": "Use at least 10 characters",
+        "passwordPersonal": "Don't use your e-mail or name",
+        "passwordCommon": "Pick a less common password",
+        "unexpected": "That didn't work. Try again."
+      }
     }
   },
   "roles": {

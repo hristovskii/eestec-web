@@ -13,7 +13,7 @@ import { initials } from '@/shared/lib/initials';
 import type { AdminAccount, AdminRole, Session } from '../types';
 import type { AuthRepository } from './auth.repository';
 import { type AccountRecord, accountsFixture } from './fixtures/accounts';
-import { SAMPLE_BACKUP_CODE, SAMPLE_PASSWORD, SAMPLE_TOTP_CODE } from './fixtures/personas';
+import { SAMPLE_BACKUP_CODE, SAMPLE_TOTP_CODE } from './fixtures/personas';
 import { createMemberMethods } from './auth.members.mock';
 
 const MOCK_TWO_FACTOR_COOKIE = 'eestec_mock_2fa';
@@ -66,8 +66,10 @@ export function createMockAuthRepository(): AuthRepository {
     });
   };
 
+  const member = createMemberMethods({ accounts: table.accounts, attempts, setSession });
+
   return {
-    ...createMemberMethods({ accounts: table.accounts, attempts, setSession }),
+    ...member.methods,
 
     async getSession() {
       if (mockSignInBlocked()) return null;
@@ -95,7 +97,7 @@ export function createMockAuthRepository(): AuthRepository {
       const persona = table.accounts.find(
         (account) => account.email.toLowerCase() === key && account.personaId && account.status === 'active',
       );
-      if (!persona?.personaId || password !== SAMPLE_PASSWORD) {
+      if (!persona?.personaId || !member.passwordMatches(persona, password)) {
         const next = recordFailure(log, now);
         attempts.byEmail[key] = next;
         const after = lockState(next, now);
@@ -153,6 +155,7 @@ export function createMockAuthRepository(): AuthRepository {
         // A member gets the role on their own account (no second account).
         existing.adminRole = role;
         existing.managedEventIds = events;
+        member.sendInvite(existing, now);
         return Promise.resolve({
           status: 'invited',
           account: toAdmin(existing as AccountRecord & { adminRole: AdminRole }),
@@ -175,6 +178,7 @@ export function createMockAuthRepository(): AuthRepository {
         invitedAt: now.toISOString(),
       };
       table.accounts.push(account);
+      member.sendInvite(account, now);
       return Promise.resolve({ status: 'invited', account: toAdmin(account) });
     },
 
@@ -204,6 +208,7 @@ export function createMockAuthRepository(): AuthRepository {
       const account = byId(userId);
       if (!account?.adminRole || account.status !== 'invited') return Promise.resolve(null);
       account.invitedAt = now.toISOString();
+      member.sendInvite(account, now);
       return Promise.resolve(toAdmin(account as AccountRecord & { adminRole: AdminRole }));
     },
   };
