@@ -20,6 +20,7 @@ import type {
 } from '../types';
 import { MEMBER_YEARS } from '../types';
 import type { AuthRepository } from './auth.repository';
+import { createAccountMethods } from './auth.supabase-account';
 import { createFlowMethods, type FlowDeps } from './auth.supabase-flows';
 import { createSignInMethods } from './auth.supabase-sign-in';
 
@@ -142,14 +143,14 @@ const toDetails = (userId: string, row: DetailsJson): AccountDetails => ({
   passwordChangedAt: isoOrNull(row.password_changed_at),
 });
 
-/** The flows that need Auth itself (sign-in, links, passwords, invites) are M21: they say so instead of guessing. */
+/** What M21 has not built yet says so instead of guessing. */
 const notYet = (what: string) => () =>
   Promise.reject(new NotImplementedError(`auth.${what} comes with the sign-in flows (M21)`));
 
 /**
  * Auth on a database, the part that only reads or changes what exists: who is signed in, the registrations the board
- * decides, a member's account details and the board's accounts and roles. Signing in and out, links, passwords, 2-step
- * and invites are M21; deleting an account is the account-deletion port (`members/data/account-deletion.ts`).
+ * decides, a member's account details and the board's accounts and roles. Signing in and out, links and
+ * passwords are in the `auth.supabase-*` files next to this one; deleting an account is the account-deletion port (`members/data/account-deletion.ts`).
  */
 export function createSupabaseAuthRepository(
   client: DbClient,
@@ -178,6 +179,8 @@ export function createSupabaseAuthRepository(
     return (unwrap(await client.rpc('admin_accounts')) as unknown as AdminJson[]).map(toAdmin);
   }
 
+  const flows = createFlowMethods(deps);
+
   return {
     // ─── Who is signed in ───
     /** One read: null for a visitor (the public role may not call it), an expired token or an account being deleted. */
@@ -196,7 +199,8 @@ export function createSupabaseAuthRepository(
       }
     },
     ...createSignInMethods(deps, client),
-    ...createFlowMethods(deps),
+    ...flows,
+    ...createAccountMethods(deps, client, flows.peekToken),
 
     // ─── My account ───
     getAccountDetails: details,
@@ -234,10 +238,6 @@ export function createSupabaseAuthRepository(
         throw error;
       }
     },
-    verifyPassword: notYet('verifyPassword'),
-    changePassword: notYet('changePassword'),
-    requestEmailChange: notYet('requestEmailChange'),
-    confirmEmailChange: notYet('confirmEmailChange'),
     deleteAccount: () =>
       Promise.reject(
         new NotImplementedError(

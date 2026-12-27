@@ -5,6 +5,7 @@ import { unwrap } from '@/shared/data/supabase/errors';
 
 import type { AdminRole, MemberStatus, SignInMemberResult, SignInResult, TwoFactorResult } from '../types';
 import type { AuthRepository } from './auth.repository';
+import { createPasswordCheck } from './auth.supabase-password';
 
 /**
  * What the sign-in needs from the outside. `signInClient(remember)` is the client that holds the new session (in the
@@ -16,19 +17,8 @@ export type SignInDeps = {
   rememberChoice: (remember: boolean | null) => Promise<void>;
 };
 
-type Gate = { locked: boolean; until: string | null; attempts_left: number };
-
 /** Two-step codes are counted like passwords, under a key no e-mail address can have. */
 const twoFactorKey = (userId: string) => `2fa:${userId}`;
-
-const minutesLeft = (until: string, now: Date) =>
-  Math.max(1, Math.ceil((new Date(until).getTime() - now.getTime()) / 60_000));
-
-type PasswordStep =
-  | { kind: 'locked'; until: string; minutes: number }
-  | { kind: 'invalid'; attemptsLeft: number }
-  | { kind: 'unconfirmed' }
-  | { kind: 'ok'; client: DbClient; userId: string };
 
 type Who = { role: AdminRole | null; profile: string | null; rejection: string | null };
 
@@ -41,10 +31,7 @@ export function createSignInMethods(
   deps: SignInDeps,
   client: DbClient,
 ): Pick<AuthRepository, 'signOut' | 'signInAdmin' | 'signInMember' | 'verifyTwoFactor'> {
-  const gate = async (key: string) =>
-    unwrap(await deps.service().rpc('login_gate', { p_email: key })) as unknown as Gate;
-  const record = async (key: string, ok: boolean) =>
-    unwrap(await deps.service().rpc('login_record', { p_email: key, p_ok: ok })) as unknown as Gate;
+  const { gate, record, attempt } = createPasswordCheck(deps);
 
   async function who(userId: string): Promise<Who> {
     const service = deps.service();
@@ -60,36 +47,6 @@ export function createSignInMethods(
     };
   }
 
-  /** The password step both sign-ins share. Success leaves a session on `client`. */
-  async function passwordStep(
-    email: string,
-    password: string,
-    remember: boolean,
-    now: Date,
-  ): Promise<PasswordStep> {
-    const key = email.trim().toLowerCase();
-    const before = await gate(key);
-    if (before.locked && before.until)
-      return { kind: 'locked', until: before.until, minutes: minutesLeft(before.until, now) };
-
-    const signedIn = await deps.signInClient(remember);
-    const { data, error } = await signedIn.auth.signInWithPassword({ email: key, password });
-    if (error) {
-      // Auth checks the password first: "not confirmed" means the password was right.
-      if (error.code === 'email_not_confirmed') {
-        await record(key, true);
-        return { kind: 'unconfirmed' };
-      }
-      if (error.code !== 'invalid_credentials' && error.code !== 'user_banned') throw error;
-      const after = await record(key, false);
-      return after.locked && after.until
-        ? { kind: 'locked', until: after.until, minutes: minutesLeft(after.until, now) }
-        : { kind: 'invalid', attemptsLeft: after.attempts_left };
-    }
-    await record(key, true);
-    return { kind: 'ok', client: signedIn, userId: data.user.id };
-  }
-
   const leave = async (session: DbClient) => {
     await session.auth.signOut({ scope: 'local' });
     await deps.rememberChoice(null);
@@ -102,7 +59,7 @@ export function createSignInMethods(
     },
 
     async signInAdmin({ email, password, remember, now }): Promise<SignInResult> {
-      const step = await passwordStep(email, password, remember, now);
+      const step = await attempt(() => deps.signInClient(remember), email, password, now);
       if (step.kind === 'locked') return { status: 'locked', until: step.until };
       // An invited person without a password cannot be "unconfirmed" here: the same answer as a wrong password.
       if (step.kind === 'invalid') return { status: 'invalid', attemptsLeft: step.attemptsLeft };
@@ -156,7 +113,7 @@ export function createSignInMethods(
     },
 
     async signInMember({ email, password, remember, now }): Promise<SignInMemberResult> {
-      const step = await passwordStep(email, password, remember, now);
+      const step = await attempt(() => deps.signInClient(remember), email, password, now);
       if (step.kind === 'locked') return { status: 'locked', until: step.until, minutes: step.minutes };
       if (step.kind === 'invalid') return { status: 'invalid' };
       if (step.kind === 'unconfirmed') return { status: 'unconfirmed' };

@@ -16,6 +16,9 @@ const unused: FlowDeps = {
     throw new Error('not used');
   },
   signInClient: () => Promise.reject(new Error('not used')),
+  checkClient: () => {
+    throw new Error('not used');
+  },
   rememberChoice: () => Promise.resolve(),
   mail: () => Promise.resolve(),
 };
@@ -151,11 +154,8 @@ describe('AuthRepository (supabase, who is signed in)', () => {
     await serviceClient().from('account_deletion_jobs').delete().eq('user_id', user.id);
   });
 
-  it('leaves links, passwords and invites to M21', async () => {
+  it('leaves invites to M21 and deleting an account to its own port', async () => {
     const repo = repoFor(anonClient());
-    await expect(repo.verifyPassword({ userId: member.id, password: 'x', now: NOW })).rejects.toBeInstanceOf(
-      NotImplementedError,
-    );
     await expect(
       repo.inviteAdmin({ name: 'A B', email: 'a@b.c', role: 'editor', managedEventIds: [], now: NOW }),
     ).rejects.toBeInstanceOf(NotImplementedError);
