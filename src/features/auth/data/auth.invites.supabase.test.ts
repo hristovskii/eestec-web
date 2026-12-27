@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authBrowser, tokenOf } from '../../../../tests/supabase/auth-browser';
 import { createTestUser, serviceClient, type TestClient } from '../../../../tests/supabase/harness';
+import type { Mail } from '@/shared/mail/mail';
 import type { InviteResult } from '../types';
 import { createSupabaseAuthRepository } from './auth.supabase';
-import type { AuthMail } from './auth.supabase-links';
 
 // Inviting to the admin and removing access against the real Auth service (M21d).
 
@@ -33,7 +33,7 @@ async function track(user: Promise<TestUser>) {
 
 /** The invite screen of `who`, with the e-mails it made. */
 function screenOf(client: TestClient) {
-  const mails: AuthMail[] = [];
+  const mails: Mail[] = [];
   const unused = () => {
     throw new Error('not used');
   };
@@ -42,10 +42,7 @@ function screenOf(client: TestClient) {
     signInClient: unused,
     checkClient: unused,
     rememberChoice: unused,
-    mail: (mail) => {
-      mails.push(mail);
-      return Promise.resolve();
-    },
+    mail: (mail) => void mails.push(mail),
   });
   const invite = async (email: string, role: 'editor' | 'super_admin' | 'event_manager' = 'editor') => {
     const result = await repo.inviteAdmin({ name: 'New Person', email, role, managedEventIds: [], now: NOW });

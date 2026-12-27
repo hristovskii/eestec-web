@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { anonClient, createTestUser } from '../../../../tests/supabase/harness';
+import { anonClient, createTestUser, serviceClient } from '../../../../tests/supabase/harness';
 import { describeSettingsRepository } from './settings.repository.contract';
 import { createSupabaseSettingsRepository } from './settings.supabase';
 
@@ -26,6 +26,11 @@ describe('SettingsRepository (supabase, other roles)', () => {
     expect((await repo.getSiteSettings({ locale: 'mk', now: NOW })).siteName).toBeTruthy();
     const record = await repo.getRecord();
     expect(Object.values(record.notifications).every((n) => n.recipients.length === 0)).toBe(true);
+  });
+
+  it('gives the server the recipients, for the e-mails about what a visitor sent', async () => {
+    const record = await createSupabaseSettingsRepository(serviceClient()).getRecord();
+    expect(Object.values(record.notifications).some((n) => n.recipients.length > 0)).toBe(true);
   });
 
   it('lets an editor read and save the privacy text, but not the settings', async () => {

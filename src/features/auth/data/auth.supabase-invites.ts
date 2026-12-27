@@ -62,13 +62,7 @@ export function createInviteMethods(
 
       if (existing?.confirmed)
         // They have a password: the e-mail only says where to sign in.
-        await deps.mail({
-          to: email,
-          kind: 'invite',
-          subject: 'You can now use the eestec.mk admin',
-          link: '/admin/login',
-          sentAt: now.toISOString(),
-        });
+        deps.mail({ to: email, kind: 'invite_existing', locale: 'en', link: '/admin/login' });
       else await sendLink(deps, 'invite', { userId, email }, { locale: 'en', now });
 
       const account = await find(userId);

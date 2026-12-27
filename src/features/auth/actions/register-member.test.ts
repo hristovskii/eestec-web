@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { authRepository } from '../data';
-import { listMockMail } from '../data/mailbox';
+import { listMail } from '@/shared/mail/mailbox';
 import { registerMember } from './register-member';
 
 // The server side of the sign-up form against the mock data (real rules: spam guard, fields,
@@ -41,7 +41,7 @@ describe('registerMember', () => {
       visibility: 'members',
       photoId: null,
     });
-    expect(listMockMail(email)[0]?.kind).toBe('confirm');
+    expect(listMail(email)[0]?.kind).toBe('confirm');
   });
 
   it('keeps a chosen photo, JPG or PNG up to 5 MB, and refuses anything else', async () => {

@@ -14,6 +14,7 @@ import {
   twoFactorSchema,
   twoFactorSetupSchema,
 } from '../schemas/admin-sign-in.schema';
+import { mayMailLink } from './mail-limit';
 import type { SignInResult, TwoFactorFinish, TwoFactorResult, TwoFactorStart } from '../types';
 
 export async function signInAdmin(input: unknown): Promise<ActionResult<SignInResult>> {
@@ -47,6 +48,7 @@ export async function requestPasswordReset(input: unknown): Promise<ActionResult
   const parsed = passwordResetSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, error: 'validation', fieldErrors: fieldErrorsFrom(parsed.error.issues) };
-  await (await authRepository()).requestPasswordReset({ ...parsed.data, now: now() });
+  if (await mayMailLink(parsed.data.email))
+    await (await authRepository()).requestPasswordReset({ ...parsed.data, now: now() });
   return ok(undefined);
 }

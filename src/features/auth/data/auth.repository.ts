@@ -105,7 +105,7 @@ export interface AuthRepository {
    * confirmation to the old address. Board accounts are removed in Admin › Users & roles. The caller
    * has checked the password and clears the session.
    */
-  deleteAccount(input: { userId: string; now: Date }): Promise<DeleteAccountResult>;
+  deleteAccount(input: { userId: string }): Promise<DeleteAccountResult>;
   /** What the account itself stores about a person ("Download my data"). */
   exportAccount(userId: string): Promise<AccountExport | null>;
 
@@ -113,13 +113,11 @@ export interface AuthRepository {
   /** Oldest first. Without `status`, every registration. */
   listRegistrations(input?: { status?: MemberRegistration['status'] }): Promise<MemberRegistration[]>;
   getRegistration(userId: string): Promise<MemberRegistration | null>;
-  /** Approve (the profile goes live) or reject (an optional reason is e-mailed). */
+  /** Approve (the profile goes live) or reject (an optional reason is kept). */
   decideRegistration(input: {
     userId: string;
     decision: 'approve' | 'reject';
     reason: string;
-    /** E-mail the person about the decision ("E-mail the reason" is on by default). */
-    notify?: boolean;
     now: Date;
   }): Promise<DecideRegistrationResult>;
   /** Registrations the board approved, with the public facts only (feeds the Members profiles). */

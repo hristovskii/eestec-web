@@ -118,8 +118,8 @@ test.describe('Approvals › Memories (M17d)', () => {
     await row.getByRole('link', { name: 'Edit and resubmit' }).click();
     await expect(page.getByText('Not approved yet: the board asked for changes')).toBeVisible();
     const mailbox = await page.request.get(`/api/dev-mailbox?to=${encodeURIComponent(author.email)}`);
-    const { mail } = (await mailbox.json()) as { mail: { kind: string; reason: string | null }[] };
-    expect(mail.some((item) => item.kind === 'memory_rejected' && item.reason?.includes('lab day'))).toBe(
+    const { mail } = (await mailbox.json()) as { mail: { kind: string; quote: string | null }[] };
+    expect(mail.some((item) => item.kind === 'memory_rejected' && item.quote?.includes('lab day'))).toBe(
       true,
     );
   });

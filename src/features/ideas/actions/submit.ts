@@ -1,13 +1,15 @@
 'use server';
 
-import { getSession, sendMockMail } from '@/features/auth/server';
+import { getSession } from '@/features/auth/server';
 import { getStartedEvents } from '@/features/events/server';
-import { memoryFromImpression, notifyBoardOfMemory } from '@/features/memories/server';
+import { memoryFromImpression } from '@/features/memories/server';
+import { notifyBoard } from '@/features/settings/server';
 import { deviceKey, rateLimiter } from '@/shared/data/rate-limit';
 import { type ActionResult, fieldErrorsFrom, ok } from '@/shared/forms/action-result';
 import { checkSpamGuard } from '@/shared/forms/spam-guard';
 import { type Locale, routing } from '@/shared/i18n/routing';
 import { now } from '@/shared/lib/now';
+import { sendMail } from '@/shared/mail/send';
 
 import { ideaFormRepository, submissionsRepository } from '../data';
 import { fileTypeOf } from '../domain/file-type';
@@ -20,7 +22,6 @@ import {
   SUBMIT_FIELDS,
   type SubmitReceipt,
 } from '../domain/submission';
-import { notifyBoardOfSubmission } from '../notify';
 import type { SubmissionFile } from '../types';
 
 // The two tabs of /submit. Everything is checked again here: the spam guard (a bot, or a form sent
@@ -134,15 +135,18 @@ export async function submitIdea(data: FormData): Promise<ActionResult<SubmitRec
     },
     stamp,
   );
-  await notifyBoardOfSubmission({ kind: 'idea', what: idea.title, now: stamp });
+  await notifyBoard('ideasAndFeedback', {
+    kind: 'board_idea',
+    values: { title: idea.title },
+    link: '/admin/ideas?tab=ideas',
+  });
   if (idea.email)
-    sendMockMail({
+    sendMail({
       to: idea.email,
       kind: 'idea_copy',
-      subject: `Your idea: ${idea.title}`,
-      link: null,
-      reason: null,
-      sentAt: stamp.toISOString(),
+      locale,
+      values: { title: idea.title },
+      quote: idea.description,
     });
   return ok({
     kind: 'idea',
@@ -231,16 +235,23 @@ export async function submitImpression(data: FormData): Promise<ActionResult<Sub
     stamp,
   );
   if (feedback.memoryId)
-    await notifyBoardOfMemory({ title: parsed.data.memoryTitle, revision: false, now: stamp });
-  await notifyBoardOfSubmission({ kind: 'feedback', what: eventTitle, now: stamp });
+    await notifyBoard('memoriesToApprove', {
+      kind: 'board_memory',
+      values: { title: parsed.data.memoryTitle },
+      link: '/admin/approvals?type=memories',
+    });
+  await notifyBoard('ideasAndFeedback', {
+    kind: 'board_feedback',
+    values: { title: eventTitle },
+    link: '/admin/ideas?tab=feedback',
+  });
   if (feedback.email)
-    sendMockMail({
+    sendMail({
       to: feedback.email,
       kind: 'feedback_copy',
-      subject: `Your feedback on ${eventTitle}`,
-      link: null,
-      reason: null,
-      sentAt: stamp.toISOString(),
+      locale,
+      values: { title: eventTitle },
+      quote: feedback.text,
     });
   return ok({
     kind: 'impression',

@@ -3,7 +3,7 @@ import 'server-only';
 import { env } from '@/shared/config/env';
 import { devSurfacesEnabled } from '@/shared/config/flags';
 
-import { listMockMail } from './data/mailbox';
+import { listMail } from '@/shared/mail/mailbox';
 import { readMockMemberPhoto } from '@/shared/data/mock/member-photos';
 
 // Dev and preview only (mock data): the e-mails the member flow would send, and the photos chosen at
@@ -18,7 +18,7 @@ const notFound = () => new Response('Not found', { status: 404 });
 /** GET /api/dev-mailbox?to=<address>: newest first. */
 export function mockMailboxResponse(url: URL): Response {
   if (!mailboxAvailable()) return notFound();
-  return Response.json({ mail: listMockMail(url.searchParams.get('to') ?? undefined) });
+  return Response.json({ mail: listMail(url.searchParams.get('to') ?? undefined) });
 }
 
 /** GET /api/dev-member-photos/[id]. */

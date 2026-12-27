@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mockTable } from '@/shared/data/mock/store';
 import { initials } from '@/shared/lib/initials';
 import { slugify } from '@/shared/lib/slug';
-import { localizedPath } from '@/shared/seo/alternates';
+import { sendMail } from '@/shared/mail/send';
 
 import { mockSignInBlocked } from '../availability';
 import { type AttemptLog, emptyLog, lockState, recordFailure } from '../domain/lockout';
@@ -36,7 +36,6 @@ import type { AccountRecord } from './fixtures/accounts';
 import { accountDetailsFixture, registrationsFixture, tokensFixture } from './fixtures/members';
 import { SAMPLE_PASSWORD } from './fixtures/personas';
 import { deleteMockMemberPhoto, photoUrl, saveMockMemberPhoto } from '@/shared/data/mock/member-photos';
-import { sendMockMail } from './mailbox';
 
 // The member side of the mock: registrations, e-mail links and passwords. Registered people get an
 // account with a persona cookie value (`m-<userId>`), so they sign in exactly like the sample
@@ -108,13 +107,11 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
 
   const sendConfirmation = (registration: MemberRegistration, now: Date) => {
     const token = issue('confirm', registration, now);
-    sendMockMail({
+    sendMail({
       to: registration.email,
       kind: 'confirm',
-      subject: 'Confirm your e-mail',
+      locale: registration.locale,
       link: linkFor('confirm', token.token, registration.locale),
-      reason: null,
-      sentAt: now.toISOString(),
     });
   };
 
@@ -135,17 +132,14 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
     const waiting = registrationOf(account.userId)?.status === 'awaiting_confirmation';
     // Whoever signed up with this address never proved it is theirs: their password must not open the admin.
     if (waiting) store.passwords[account.userId] = hash(crypto.randomUUID(), account.userId);
-    const link =
-      account.status === 'invited' || waiting
-        ? linkFor('reset', issue('reset', account, now, INVITE_TTL_MS).token, 'en', true)
-        : '/admin/login';
-    sendMockMail({
+    const isNew = account.status === 'invited' || waiting;
+    sendMail({
       to: account.email,
-      kind: 'invite',
-      subject: 'You are invited to the eestec.mk admin',
-      link,
-      reason: null,
-      sentAt: now.toISOString(),
+      kind: isNew ? 'invite' : 'invite_existing',
+      locale: 'en',
+      link: isNew
+        ? linkFor('reset', issue('reset', account, now, INVITE_TTL_MS).token, 'en', true)
+        : '/admin/login',
     });
   };
 
@@ -298,13 +292,11 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       if (target.toLowerCase() === account.email.toLowerCase()) return Promise.resolve({ status: 'same' });
       if (accountByEmail(target)) return Promise.resolve({ status: 'email_taken' });
       const token = issue('email_change', { userId, email: target }, now);
-      sendMockMail({
+      sendMail({
         to: target,
         kind: 'email_change',
-        subject: 'Confirm your new e-mail address',
+        locale,
         link: linkFor('email_change', token.token, locale),
-        reason: null,
-        sentAt: now.toISOString(),
       });
       return Promise.resolve({ status: 'sent' });
     },
@@ -325,7 +317,7 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       return Promise.resolve({ status: 'changed', email: record.email });
     },
 
-    deleteAccount({ userId, now }: { userId: string; now: Date }): Promise<DeleteAccountResult> {
+    deleteAccount({ userId }: { userId: string }): Promise<DeleteAccountResult> {
       const index = accounts.findIndex((item) => item.userId === userId);
       const account = accounts[index];
       if (!account) return Promise.resolve({ status: 'not_found' });
@@ -339,14 +331,6 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       delete store.passwords[userId];
       delete store.details[userId];
       delete attempts.byEmail[account.email.toLowerCase()];
-      sendMockMail({
-        to: account.email,
-        kind: 'deleted',
-        subject: 'Your account is deleted',
-        link: null,
-        reason: null,
-        sentAt: now.toISOString(),
-      });
       return Promise.resolve({ status: 'deleted', name: account.name, email: account.email, locale });
     },
 
@@ -503,13 +487,12 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       )
         return Promise.resolve();
       const token = issue('reset', account, now);
-      sendMockMail({
+      const language = locale ?? registration?.locale ?? 'mk';
+      sendMail({
         to: account.email,
         kind: 'reset',
-        subject: 'Choose a new password',
-        link: linkFor('reset', token.token, locale ?? registration?.locale ?? 'mk', !!account.adminRole),
-        reason: null,
-        sentAt: now.toISOString(),
+        locale: language,
+        link: linkFor('reset', token.token, language, !!account.adminRole),
       });
       return Promise.resolve();
     },
@@ -566,13 +549,11 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       userId,
       decision,
       reason,
-      notify = true,
       now,
     }: {
       userId: string;
       decision: 'approve' | 'reject';
       reason: string;
-      notify?: boolean;
       now: Date;
     }): Promise<DecideRegistrationResult> {
       const registration = registrationOf(userId);
@@ -583,28 +564,10 @@ export function createMemberMethods({ accounts, attempts, setSession }: MemberCo
       if (decision === 'approve') {
         registration.status = 'active';
         account.memberStatus = 'active';
-        if (notify)
-          sendMockMail({
-            to: registration.email,
-            kind: 'approved',
-            subject: 'Your member account is approved',
-            link: localizedPath('/login', registration.locale),
-            reason: null,
-            sentAt: now.toISOString(),
-          });
       } else {
         registration.status = 'rejected';
         registration.rejectionReason = reason.trim() || null;
         account.memberStatus = null;
-        if (notify)
-          sendMockMail({
-            to: registration.email,
-            kind: 'rejected',
-            subject: 'About your member account',
-            link: null,
-            reason: registration.rejectionReason,
-            sentAt: now.toISOString(),
-          });
       }
       return Promise.resolve({ status: 'decided', registration: { ...registration } });
     },

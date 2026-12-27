@@ -18,7 +18,7 @@ export type DevPersona = {
 };
 
 /** An e-mail the member flow would have sent (nothing is sent on mock data). */
-export type DevMail = { id: string; to: string; kind: string; link: string | null; reason: string | null };
+export type DevMail = { id: string; to: string; kind: string; link: string | null; quote: string | null };
 
 type DevToolbarProps = {
   personas: DevPersona[];
@@ -110,7 +110,7 @@ export function DevToolbar({ personas, currentPersonaId, pinnedNow, phase2, mail
                         open link
                       </a>
                     ) : (
-                      <span>{item.reason ?? 'no link'}</span>
+                      <span>{item.quote ?? 'no link'}</span>
                     )}
                   </li>
                 ))}

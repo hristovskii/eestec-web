@@ -1,6 +1,6 @@
 import type { FlowDeps } from '@/features/auth/data/auth.supabase-flows';
-import type { AuthMail } from '@/features/auth/data/auth.supabase-links';
 import { createSupabaseAuthRepository } from '@/features/auth/data/auth.supabase';
+import type { Mail } from '@/shared/mail/mail';
 
 import { anonClient, serviceClient } from './harness';
 
@@ -11,7 +11,7 @@ import { anonClient, serviceClient } from './harness';
 export function authBrowser() {
   const client = anonClient();
   const choices: (boolean | null)[] = [];
-  const mails: AuthMail[] = [];
+  const mails: Mail[] = [];
   const deps: FlowDeps = {
     service: () => serviceClient(),
     signInClient: () => Promise.resolve(client),
@@ -20,16 +20,13 @@ export function authBrowser() {
       choices.push(remember);
       return Promise.resolve();
     },
-    mail: (mail) => {
-      mails.push(mail);
-      return Promise.resolve();
-    },
+    mail: (mail) => void mails.push(mail),
   };
   return { client, choices, mails, repo: createSupabaseAuthRepository(client, 'session', deps) };
 }
 
 /** The token in the address of an e-mail's button. */
-export const tokenOf = (mail: AuthMail | undefined): string => {
+export const tokenOf = (mail: Mail | undefined): string => {
   const token = new URL(mail?.link ?? '', 'http://localhost').searchParams.get('token');
   if (!token) throw new Error('The e-mail has no link with a token');
   return token;

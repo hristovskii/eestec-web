@@ -3088,5 +3088,44 @@
       },
       "open": "Form settings"
     }
+  },
+  "mail": {
+    "invite": {
+      "subject": "You are invited to the eestec.mk admin",
+      "title": "You are invited to the admin",
+      "text": "The board gave you access to the eestec.mk admin. Choose a password to start.",
+      "button": "Choose a password",
+      "note": "The link works for 7 days."
+    },
+    "invite_existing": {
+      "subject": "You can now use the eestec.mk admin",
+      "title": "You can now use the admin",
+      "text": "The board gave you access to the eestec.mk admin. Sign in with the e-mail and password you already use.",
+      "button": "Sign in"
+    },
+    "board_memory": {
+      "subject": "A Memory is waiting: {title}",
+      "title": "A Memory is waiting for approval",
+      "text": "“{title}” is in the approval queue.",
+      "button": "Open the queue"
+    },
+    "board_memory_changes": {
+      "subject": "Changes to a Memory are waiting: {title}",
+      "title": "Changes to a Memory are waiting",
+      "text": "The author changed “{title}”. The published version stays until you decide.",
+      "button": "Open the queue"
+    },
+    "board_idea": {
+      "subject": "A new idea: {title}",
+      "title": "A new idea",
+      "text": "Somebody sent the idea “{title}”.",
+      "button": "Open Ideas & feedback"
+    },
+    "board_feedback": {
+      "subject": "New feedback on {title}",
+      "title": "New feedback",
+      "text": "Somebody sent feedback on {title}.",
+      "button": "Open Ideas & feedback"
+    }
   }
 }

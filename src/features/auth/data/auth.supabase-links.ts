@@ -4,22 +4,13 @@ import { createHash } from 'node:crypto';
 
 import type { DbClient } from '@/shared/data/supabase/clients';
 import { unwrap } from '@/shared/data/supabase/errors';
+import type { Mail } from '@/shared/mail/mail';
 
 import { linkFor } from '../domain/links';
 import { INVITE_TTL_MS, newToken } from '../domain/tokens';
 import type { TokenKind } from '../types';
 
-/** An e-mail the account flows need sent. The service that sends them is M22; until then the app wiring decides. */
-export type AuthMail = {
-  to: string;
-  kind: TokenKind | 'invite';
-  subject: string;
-  /** The address of the button ("/auth/confirm?token=…"). */
-  link: string;
-  sentAt: string;
-};
-
-export type LinkDeps = { service: () => DbClient; mail: (mail: AuthMail) => Promise<void> };
+export type LinkDeps = { service: () => DbClient; mail: (mail: Mail) => void };
 
 export type AccountState = {
   user_id: string;
@@ -29,13 +20,6 @@ export type AccountState = {
   profile_status: string | null;
   has_role: boolean;
   deleting: boolean;
-};
-
-const SUBJECT: Record<AuthMail['kind'], string> = {
-  confirm: 'Confirm your e-mail',
-  reset: 'Choose a new password',
-  email_change: 'Confirm your new e-mail address',
-  invite: 'You are invited to the eestec.mk admin',
 };
 
 /** Only a hash of a link's token is stored: a copy of the table opens nothing. */
@@ -52,7 +36,7 @@ export const accountState = async (deps: Pick<LinkDeps, 'service'>, email: strin
  */
 export async function sendLink(
   deps: LinkDeps,
-  mail: AuthMail['kind'],
+  mail: TokenKind | 'invite',
   who: { userId: string; email: string },
   { locale, now, board = false }: { locale: 'mk' | 'en'; now: Date; board?: boolean },
 ) {
@@ -68,12 +52,11 @@ export async function sendLink(
       ...(kind === 'email_change' ? { p_new_email: who.email } : {}),
     }),
   );
-  await deps.mail({
+  deps.mail({
     to: who.email,
     kind: mail,
-    subject: SUBJECT[mail],
+    locale,
     link: linkFor(kind, record.token, locale, board || invite),
-    sentAt: now.toISOString(),
   });
 }
 

@@ -5,13 +5,13 @@ import { z } from 'zod';
 
 import { currentMember } from '@/features/auth/server';
 import { getStartedEvents } from '@/features/events/server';
+import { notifyBoard } from '@/features/settings/server';
 import { type ActionResult, fieldErrorsFrom, ok } from '@/shared/forms/action-result';
 import { now } from '@/shared/lib/now';
 import { sanitizeRichText } from '@/shared/lib/sanitize-html';
 
 import { memoriesRepository } from '../data';
 import { PHOTO_TYPES, photoTypeOf, submitProblems } from '../domain/memory-fields';
-import { notifyBoardOfMemory } from '../notify';
 import { memoryContentSchema } from '../schemas/memory-content.schema';
 import type { MemoryContent } from '../types';
 
@@ -90,7 +90,11 @@ export async function submitMemory(
   const result = await repo.submit(session.userId, id, content, now());
   if (result.status === 'not_found') return { ok: false, error: 'not_found' };
   if (result.status === 'locked') return { ok: false, error: 'conflict', message: 'locked' };
-  await notifyBoardOfMemory({ title: content.title, revision: result.revision, now: now() });
+  await notifyBoard('memoriesToApprove', {
+    kind: result.revision ? 'board_memory_changes' : 'board_memory',
+    values: { title: content.title },
+    link: '/admin/approvals?type=memories',
+  });
   // No `refresh()`: the editor route would re-render, see a waiting Memory and redirect to its preview
   // before "Sent to the board" can show. Member data is not cached, so My Memories is current anyway.
   return ok({
