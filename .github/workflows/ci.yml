@@ -84,3 +84,5 @@ jobs:
       # The repositories' contract suites against the migrated and seeded database.
       - run: pnpm test:supabase
       - run: pnpm db:types && git diff --exit-code -- src/shared/data/supabase/database.types.ts
+      # Last, because it empties the database: the site after the launch purge (M23).
+      - run: pnpm exec supabase db reset && pnpm smoke:purged

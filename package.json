@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:supabase": "bash scripts/test-supabase.sh",
     "smoke:supabase": "bash scripts/smoke-supabase.sh",
+    "smoke:purged": "bash scripts/smoke-purged.sh",
     "e2e": "playwright test",
     "lighthouse": "node scripts/lighthouse.ts",
     "i18n:check": "node scripts/check-i18n-keys.ts",
@@ -29,6 +30,9 @@
     "db:lint": "supabase db lint --fail-on error",
     "db:stop": "supabase stop",
     "db:types": "bash scripts/generate-db-types.sh",
+    "db:backup": "bash scripts/db-backup.sh",
+    "db:restore-local": "bash scripts/db-restore-local.sh",
+    "check:live": "node scripts/check-live.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm i18n:check"
   },
   "dependencies": {

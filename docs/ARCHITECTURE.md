@@ -1562,3 +1562,10 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
 - `isSampleSite()` decides the ribbon and `noindex`: on mocks a Vercel deployment, on a database `has_sample_data()`. Both end by themselves with the purge.
 - The mock never purges (its data lives in memory): the real purge is tested on a database.
 - A table without a name in `admin.settings.sample.names` is shown under its table name.
+
+## Notes from building (M23d)
+
+- `pnpm db:backup <folder>` saves the rows (accounts and 2-step included, sessions not) and every stored file, and refuses a folder inside the repository. It counts the files per bucket and fails when one is missing. `pnpm db:restore-local <backup>` loads one into the local stack.
+- `pnpm check:live <address>` only opens pages. `/api/jobs` answering 401 proves the database: on mocks it is a 404. Texts cannot prove anything: the i18n messages travel in every page.
+- The Supabase clients fetch with `no-store`. Inside `'use cache'` Next also stored every answer in its fetch cache, without our tags and across releases (15 minutes and more): a new release after the purge still said `noindex`.
+- `pnpm smoke:purged` (CI, last step of `supabase`) purges the seed and opens every page, right after the build with samples: it covers both the empty site and that second cache.

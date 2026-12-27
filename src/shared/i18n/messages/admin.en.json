@@ -657,7 +657,7 @@
       "links": "Links in e-mails",
       "linksText": "Password reset links work for 30 minutes; sign-up confirmation links for 24 hours.",
       "backups": "Backups",
-      "backupsText": "Daily database backup, kept by the hosting provider (set up with the database).",
+      "backupsText": "Not automatic on the current hosting plan: whoever looks after the site saves a copy every week.",
       "retention": "Delete e-mail addresses sent with ideas and contact messages after",
       "retentionAfter": "months",
       "retentionHelp": "Only where the sender's consent says so. Shown in the privacy policy."
