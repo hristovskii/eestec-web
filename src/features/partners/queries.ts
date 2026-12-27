@@ -180,6 +180,20 @@ export async function listSponsorOptions(): Promise<{ id: string; label: string 
     .map((sponsor) => ({ id: sponsor.id, label: sponsor.name }));
 }
 
+/**
+ * The partners who may get members' CVs (decided: Main package only): active today, in the tier shown as the main
+ * partner's (size "large"; the board names the tiers itself). Callers check the permission.
+ */
+export async function listMainPartners(): Promise<{ id: string; name: string }[]> {
+  const repo = await partnersRepository('session');
+  const [tiers, sponsors] = await Promise.all([repo.listTiers(), repo.listSponsors()]);
+  const today = isoToZoned(now().toISOString()).date;
+  const main = new Set(tiers.filter((tier) => tier.size === 'large').map((tier) => tier.id));
+  return sponsors
+    .filter((sponsor) => main.has(sponsor.tierId) && sponsorStatus(sponsor, today) === 'active')
+    .map(({ id, name }) => ({ id, name }));
+}
+
 /** Admin › Pages › Sponsors: everything in both languages and the library files it uses; never cached. Callers check the permission. */
 export async function getPartnersForEdit() {
   const repo = await partnersRepository('session');

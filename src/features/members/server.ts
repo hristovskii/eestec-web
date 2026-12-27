@@ -1,6 +1,7 @@
 import 'server-only';
 
 export { membersCsvResponse } from './export';
+export { cvExportResponse, getCvExportOptions } from './export-cvs';
 export { deleteMyAccount } from './actions/my-account';
 export { finishInterruptedDeletions } from './finish-deletions';
 export { myDataResponse } from './export-me';

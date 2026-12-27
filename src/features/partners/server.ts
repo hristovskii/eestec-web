@@ -6,6 +6,7 @@ export {
   getEventPartners,
   getPartners,
   getPartnersForEdit,
+  listMainPartners,
   listSponsorOptions,
 } from './queries';
 export { inquiriesCsvResponse } from './export';

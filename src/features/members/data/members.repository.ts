@@ -1,6 +1,7 @@
 import type { Paged } from '@/shared/data/paged';
 
 import type {
+  CvExport,
   ActiveMembers,
   AuthorFound,
   AdminMemberCounts,
@@ -134,6 +135,17 @@ export interface MembersRepository {
   removeCv(userId: string): Promise<boolean>;
   /** The CV with its content (null content: the sample file has none), for "Download my data". */
   getCvFile(userId: string): Promise<{ fileName: string; size: number; bytes: Uint8Array | null } | null>;
+  /** Active members and alumni who share their CV and have uploaded one. For the board's export (service scope). */
+  listSharedCvs(): Promise<{ userId: string; name: string }[]>;
+  /** Writes one line per member: who gave their CV to which partner, and when. */
+  logCvExport(entry: {
+    by: { userId: string; name: string };
+    partner: { id: string; name: string };
+    userIds: string[];
+    at: Date;
+  }): Promise<void>;
+  /** The last exports, newest first. */
+  listCvExports(limit: number): Promise<CvExport[]>;
   /** Deleting the account: the profile or draft, choices and CV go; seats on a board are given up. */
   deleteMine(userId: string): Promise<{ photoUrl: string | null }>;
 }

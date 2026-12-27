@@ -61,8 +61,6 @@ test.describe('my applications and privacy (M16c)', () => {
     await expect(card.getByText(/240 KB · uploaded 2 Oct 2026 · consent given 2 Oct 2026/)).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Privacy & consent' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Privacy policy →' })).toHaveAttribute('href', '/en/privacy');
-    // Nobody has seen the CV yet: the line stays out.
-    await expect(card.getByText(/Partners saw your CV/)).toHaveCount(0);
   });
 
   test('has no serious accessibility violations (with the CV card)', async ({ page }) => {

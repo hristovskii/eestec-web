@@ -416,6 +416,23 @@ export type MemberConsents = {
 /** The CV file as the member sees it (the file itself is private). */
 export type CvInfo = { fileName: string; size: number; uploadedAt: string };
 
+/** The "Export CVs" dialog: who may get them, how many there are, and the last exports. */
+export type CvExportOptions = {
+  partners: { id: string; name: string }[];
+  members: number;
+  log: CvExport[];
+};
+
+/** One export of CVs to a partner (D9: who, when, which partner, which members). */
+export type CvExport = {
+  at: string;
+  /** Null: the board account is gone. */
+  by: string | null;
+  partner: string;
+  /** Names; a member who has deleted their account is left out. */
+  members: string[];
+};
+
 /**
  * Who the person is in `auth` (name, address, faculty, what they chose at sign-up, the sign-up
  * photo). A person the board has not approved yet has no profile, only a draft on top of this.
