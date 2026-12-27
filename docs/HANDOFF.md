@@ -142,7 +142,7 @@ stays until real auth replaces the mock sign-in.
 
 Decided 2026-12-27 (D49): Resend, the database timer instead of Edge Functions, the CV export on Admin › Members, no event e-mails yet.
 Split into small PRs: **M22a** the e-mail service and the account, Memory and idea e-mails (done); **M22b** confirmations and copies
-of the public forms, board notifications for the inboxes; **M22c** scheduled jobs and file clean-up; **M22d** the board's CV export.
+of the public forms, board notifications for the inboxes (done); **M22c** scheduled jobs and file clean-up; **M22d** the board's CV export.
 
 Edge Functions/cron: revalidate, auto-close, retention (blank e-mails after `retentionMonths`, default 12, D17), delete expired
 `auth_links` and `login_lockouts`, `submission_log` older than 1 h (D28), orphan media/file cleanup and `storage_cleanup_queue`,
@@ -156,6 +156,8 @@ Phase 1 flags in production, board enters real content, replace everything in `d
 review `docs/i18n-review.md` with a native reviewer, go live, then enable Phase 2 (`FEATURE_FLAGS=phase2`).
 
 - **The first super admin** of the live project cannot be invited by anybody: make the Auth account (e-mail confirmed, no password) and its `admin_roles` row (`super_admin`) by hand, then the person uses "Forgot password?" at `/admin/login` (needs the M22 e-mails) and sets up 2-step at the first sign-in. Invite a second super admin right after: only another super admin can help somebody who lost both the phone and the backup codes.
+- **Spam:** the public forms now send e-mail. The honeypot and the time check do not stop a script; Turnstile is prepared in `.env.example` but not built. Decide before launch.
+- **E-mail:** the owner makes the Resend account, verifies the domain and sets `RESEND_API_KEY`, `MAIL_FROM` and `NEXT_PUBLIC_SITE_URL` in production.
 - **Auth's sign-in rate limit:** every sign-in comes from our server's address, so Supabase's per-address limits count all people together. Check and raise them in the live project before launch.
 
 ### Other open items

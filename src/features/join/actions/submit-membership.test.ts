@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { listMail } from '@/shared/mail/mailbox';
 
 import { joinRepository, membershipRepository } from '../data';
 import { submitMembership } from './submit-membership';
+
+// The site settings are cached; outside Next there is no cache.
+vi.mock('next/cache', () => ({ cacheTag: vi.fn(), cacheLife: vi.fn(), updateTag: vi.fn() }));
 
 // The server side of the membership form against the mock data (real rules: spam guard, open /
 // closed, the board's option lists, duplicates). Each test uses an e-mail address of its own.
@@ -52,6 +57,19 @@ describe('submitMembership', () => {
       status: 'new',
       locale: 'en',
     });
+  });
+
+  it('confirms it by e-mail and tells the board', async () => {
+    const name = `Board ${unique()}`;
+    const data = await formData({ name });
+    expect((await submitMembership(data)).ok).toBe(true);
+    expect(listMail(data.get('email') as string)[0]).toMatchObject({
+      kind: 'membership_received',
+      link: '/en/join',
+    });
+    expect(listMail('members@eestec.mk').find((mail) => mail.subject.includes(name))?.kind).toBe(
+      'board_membership',
+    );
   });
 
   it('checks the answers again on the server', async () => {

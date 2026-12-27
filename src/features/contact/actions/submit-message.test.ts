@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { listMail } from '@/shared/mail/mailbox';
 
 import { contactRepository, messagesRepository } from '../data';
 import { submitMessage } from './submit-message';
+
+// The visitor's address and browser, for the hourly limit on copies.
+const visitor = vi.hoisted(() => ({ ip: '' }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ 'x-real-ip': visitor.ip })),
+}));
+beforeEach(() => void (visitor.ip = crypto.randomUUID()));
 
 // The server side of the contact form against the mock data (real rules: spam guard, the board's
 // subject list, routing). Each test uses an e-mail address of its own.
@@ -48,6 +57,31 @@ describe('submitMessage', () => {
       readAt: null,
       locale: 'en',
     });
+  });
+
+  it('tells the address of the subject and the recipients of Settings, and sends the person a copy', async () => {
+    const data = await formData({ message: 'Two lines\nof text' });
+    const result = await submitMessage(data);
+    if (!result.ok) throw new Error('not sent');
+    const { reference } = result.data;
+    const told = listMail().filter((mail) => mail.kind === 'board_message' && mail.text.includes(reference));
+    // The subject's own address first, whoever else gets every message after it.
+    expect(told.map((mail) => mail.to).sort()).toEqual(['hello@eestec.mk', 'members@eestec.mk']);
+    expect(told[0]).toMatchObject({
+      subject: 'New message from Marija Stojanovska: Membership',
+      quote: 'Two lines\nof text',
+    });
+    const [copy] = listMail(data.get('email') as string);
+    expect(copy).toMatchObject({ kind: 'contact_copy', quote: 'Two lines\nof text' });
+    expect(copy!.text).toContain('Hi Marija,');
+    expect(copy!.text).toContain(reference);
+  });
+
+  it('sends at most 5 copies an hour from one device, and still takes the messages', async () => {
+    const email = `many.${unique()}@example.org`;
+    for (let count = 0; count < 6; count += 1)
+      expect((await submitMessage(await formData({ email }))).ok).toBe(true);
+    expect(listMail(email)).toHaveLength(5);
   });
 
   it('checks the answers again on the server', async () => {

@@ -11,6 +11,7 @@ import { now } from '@/shared/lib/now';
 
 import { applicationTags } from '../../cache-tags';
 import { applicationsRepository } from '../../data';
+import { mailDecided } from '../../mail-applicant';
 import { APPLICATION_STATUSES } from '../../types';
 
 // Admin › Applications: status changes and "opened". Event managers only on their events (D18).
@@ -51,6 +52,8 @@ export async function setApplicationsStatus(input: unknown): Promise<ActionResul
     });
     updateTag(applicationTags.event(eventId));
     updateTag(applicationTags.all);
+    if (status === 'accepted' || status === 'waitlist')
+      await mailDecided(eventId, await Promise.all(changed.map((changedId) => repo.get(changedId))));
   }
   refresh();
   const places = (await repo.availability([eventId]))[eventId];

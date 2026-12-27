@@ -1,9 +1,11 @@
 'use server';
 
 import { type ActionResult, fieldErrorsFrom, ok } from '@/shared/forms/action-result';
+import { notifyBoard } from '@/features/settings/server';
 import { checkSpamGuard } from '@/shared/forms/spam-guard';
 import { type Locale, routing } from '@/shared/i18n/routing';
 import { now } from '@/shared/lib/now';
+import { sendCopy } from '@/shared/mail/copy';
 
 import { inquiriesRepository } from '../data';
 import { inquiryFailureFor, type InquiryFailure, inquirySchema, readInquiryForm } from '../domain/inquiry';
@@ -47,11 +49,28 @@ export async function submitInquiry(data: FormData): Promise<ActionResult<Inquir
     await inquiriesRepository('service')
   ).submit({ company, contactPerson: person, email, phone, interests, message, locale }, now());
 
+  const { reference } = inquiry;
+  await notifyBoard('partnerInquiries', {
+    kind: 'board_inquiry',
+    values: { sender: person, company, reference },
+    link: `/admin/inbox?tab=partners&open=${inquiry.id}`,
+    quote: message,
+    replyTo: email,
+  });
+  await sendCopy({
+    to: email,
+    kind: 'inquiry_copy',
+    locale,
+    name: person,
+    values: { reference },
+    quote: message,
+  });
+
   return ok({
     firstName: person.split(/\s+/)[0] ?? person,
     company,
     email,
     interests,
-    reference: inquiry.reference,
+    reference,
   });
 }

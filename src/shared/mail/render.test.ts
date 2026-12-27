@@ -7,7 +7,20 @@ import type { MailKind } from './mail';
 import { renderMail } from './render';
 
 const kinds = [...Object.keys(messages.mail.kinds), ...Object.keys(adminMessages.mail)] as MailKind[];
-const base = { to: 'ana@example.org', name: 'Ana Test', values: { title: 'Ohrid' } };
+const base = {
+  to: 'ana@example.org',
+  name: 'Ana Test',
+  values: {
+    title: 'Ohrid',
+    event: 'Power Up',
+    reference: 'APP-1',
+    position: 2,
+    site: 'EESTEC',
+    subject: 'Joining',
+    sender: 'Ana Test',
+    company: 'Voltline',
+  },
+};
 
 describe('renderMail', () => {
   it.each(kinds)('%s has its texts in both languages', (kind) => {

@@ -4,6 +4,7 @@ import { cache } from 'react';
 
 import { authRepository } from './data';
 import { personas } from './data/fixtures/personas';
+import { notifyBoard } from '@/features/settings/server';
 import { now } from '@/shared/lib/now';
 import { localizedPath } from '@/shared/seo/alternates';
 import type { RegistrationStatus, TokenKind } from './types';
@@ -68,6 +69,12 @@ export async function confirmEmailLink(token: string): Promise<{ path: string }>
   const link = await repo.peekToken({ token, kind: 'confirm', now: at });
   const locale = link.state === 'valid' ? link.locale : 'mk';
   const result = await repo.confirmEmail({ token, now: at });
+  if (result.status === 'confirmed' && link.state === 'valid')
+    await notifyBoard('memberRegistrations', {
+      kind: 'board_registration',
+      values: { sender: link.name },
+      link: '/admin/approvals?type=members',
+    });
   return {
     path:
       result.status === 'confirmed'

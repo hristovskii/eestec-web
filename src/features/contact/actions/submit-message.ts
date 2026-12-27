@@ -1,10 +1,12 @@
 'use server';
 
 import { type ActionResult, fieldErrorsFrom, ok } from '@/shared/forms/action-result';
+import { notifyBoard } from '@/features/settings/server';
 import { checkSpamGuard } from '@/shared/forms/spam-guard';
 import { resolveLocalized } from '@/shared/i18n/localized';
 import { type Locale, routing } from '@/shared/i18n/routing';
 import { now } from '@/shared/lib/now';
+import { sendCopy } from '@/shared/mail/copy';
 
 import { contactRepository, messagesRepository } from '../data';
 import {
@@ -64,6 +66,28 @@ export async function submitMessage(data: FormData): Promise<ActionResult<Messag
     now(),
   );
 
+  const { reference } = stored;
+  await notifyBoard(
+    'contactMessages',
+    {
+      kind: 'board_message',
+      values: { sender: name, subject: resolveLocalized(subject.name, 'en'), reference },
+      link: `/admin/inbox?open=${stored.id}`,
+      quote: message,
+      replyTo: email,
+    },
+    subject.routeEmail,
+  );
+  await sendCopy({
+    to: email,
+    kind: 'contact_copy',
+    locale,
+    name,
+    values: { subject: subjectName, reference },
+    quote: message,
+    replyTo: subject.routeEmail,
+  });
+
   return ok({
     firstName: name.split(/\s+/)[0] ?? name,
     email,
@@ -71,6 +95,6 @@ export async function submitMessage(data: FormData): Promise<ActionResult<Messag
     subject: subjectName,
     team: resolveLocalized(subject.teamLabel, locale),
     sentAt: stored.createdAt,
-    reference: stored.reference,
+    reference,
   });
 }

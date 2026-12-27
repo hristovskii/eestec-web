@@ -1,10 +1,13 @@
 'use server';
 
+import { getSiteSettings, notifyBoard } from '@/features/settings/server';
 import { type ActionResult, fieldErrorsFrom, ok } from '@/shared/forms/action-result';
 import { checkSpamGuard } from '@/shared/forms/spam-guard';
 import { resolveLocalized } from '@/shared/i18n/localized';
 import { routing, type Locale } from '@/shared/i18n/routing';
 import { now } from '@/shared/lib/now';
+import { sendMail } from '@/shared/mail/send';
+import { localizedPath } from '@/shared/seo/alternates';
 
 import { joinRepository, membershipRepository } from '../data';
 import {
@@ -78,6 +81,23 @@ export async function submitMembership(data: FormData): Promise<ActionResult<Mem
     at,
   );
   if (result.status === 'duplicate') return conflict('duplicate');
+
+  const { siteName, contact } = await getSiteSettings(locale);
+  sendMail({
+    to: email,
+    kind: 'membership_received',
+    locale,
+    name,
+    values: { site: siteName },
+    link: localizedPath('/join', locale),
+    replyTo: contact.mainEmail,
+  });
+  await notifyBoard('membershipApplications', {
+    kind: 'board_membership',
+    values: { sender: name },
+    link: '/admin/inbox?tab=membership',
+    replyTo: email,
+  });
 
   return ok({ firstName: name.split(/\s+/)[0] ?? name, email, submittedAt: at.toISOString() });
 }

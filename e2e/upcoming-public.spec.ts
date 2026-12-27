@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { seriousViolations, settled } from './support/axe';
+import { mailKinds } from './support/mail';
 
 // Public /upcoming and /upcoming/[slug] (M7a), with the clock pinned to 4 Oct 2026, 18:18.
 // Other tests publish events too: check the sample ones by name, never totals.
@@ -130,6 +131,7 @@ test.describe('upcoming event page (M7a)', () => {
     await expect(success).toContainText('The organizing team will let you know by 25 Oct 2026.');
     await expect(success).toContainText(/AIE-2026-\d{4}/);
     await expect(success).toContainText('Workshop: AI at the Edge');
+    expect(await mailKinds(page, email)).toEqual(['application_received']);
 
     // The same e-mail can't apply twice.
     await page.reload();
@@ -174,7 +176,8 @@ test.describe('upcoming event page (M7a)', () => {
     test.skip(isMobile, 'sends an application: run once');
     const apply = page.getByRole('region', { name: 'Join the waitlist' });
     await apply.getByLabel('Full name').fill('Stefan Nikolovski');
-    await apply.getByLabel('E-mail').fill(`stefan.${unique()}@example.com`);
+    const email = `stefan.${unique()}@example.com`;
+    await apply.getByLabel('E-mail').fill(email);
     await apply.getByLabel('Faculty and university').fill('FEEIT');
     await apply.getByLabel('Year of study').selectOption('2');
     await apply.getByRole('group', { name: 'Are you an EESTEC member?' }).getByText('Yes').click();
@@ -185,6 +188,7 @@ test.describe('upcoming event page (M7a)', () => {
     const success = apply.getByRole('status');
     await expect(success.getByRole('heading', { name: "You're on the waitlist" })).toBeVisible();
     await expect(success).toContainText(/You are number \d+ on the waitlist/);
+    expect(await mailKinds(page, email)).toEqual(['application_waitlist']);
   });
 
   test('closed, closing soon and opening soon (UpcomingStates)', async ({ page, isMobile }) => {
