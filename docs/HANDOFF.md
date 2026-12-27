@@ -152,7 +152,7 @@ Phase 1 flags in production, board enters real content, replace everything in `d
 review `docs/i18n-review.md` with a native reviewer, go live, then enable Phase 2 (`FEATURE_FLAGS=phase2`).
 
 - **The first super admin** of the live project cannot be invited by anybody: make the Auth account (e-mail confirmed, no password) and its `admin_roles` row (`super_admin`) by hand, then the person uses "Forgot password?" at `/admin/login` (needs the M22 e-mails) and sets up 2-step at the first sign-in. Invite a second super admin right after: only another super admin can help somebody who lost both the phone and the backup codes.
-- **Spam:** the public forms now send e-mail. The honeypot and the time check do not stop a script; Turnstile is prepared in `.env.example` but not built. Decide before launch.
+- **Spam:** the public forms now send e-mail. The honeypot and the time check do not stop a script; the owner launches without Turnstile (D50, 2026-12-27).
 - **Scheduled jobs:** once per live project, set `JOBS_SECRET` (32+ random characters) on the site and run this in the SQL editor with the same text; without it unused files stay and interrupted account deletions are not finished:
 
   ```sql

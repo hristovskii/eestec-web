@@ -547,7 +547,6 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
   - `MOCK_NOW`, `MOCK_MULTIPLY`
   - `FEATURE_FLAGS`
   - `NEXT_PUBLIC_SITE_URL` (falls back to the Vercel URL / localhost)
-  - Optional `TURNSTILE_*`
   - Supabase variables become **required only when** `DATA_SOURCE=supabase`.
   - Dev-only surfaces (`/design-system`, devtools, mock upload route) are gated on `VERCEL_ENV !== 'production'` plus local development, **not** on `NODE_ENV`, which is `production` on previews and under `next start` too.
 
@@ -579,7 +578,7 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
 
 **Security and SEO headers:**
 
-- Static security headers are set in `next.config`: CSP allowing OSM tiles, YouTube / Vimeo embeds and Turnstile; `frame-ancestors 'none'`; `Referrer-Policy`; `Permissions-Policy`. A nonce-based CSP does not work with prerendered shells.
+- Static security headers are set in `next.config`: CSP allowing OSM tiles, YouTube / Vimeo embeds and the database's file storage; `frame-ancestors 'none'`; `Referrer-Policy`; `Permissions-Policy`. A nonce-based CSP does not work with prerendered shells.
 - `/admin` and `/design-system` send `noindex`.
 - Both root layouts set `metadataBase`.
 
@@ -600,7 +599,7 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
   - `conflict`
   - `unexpected`
 - **Public forms:**
-  - `spamGuard` (honeypot + minimum fill time, Turnstile when keys exist).
+  - `spamGuard` (honeypot + minimum fill time; no Turnstile, D50).
   - Rate limit port (5 / hour on /submit).
   - Consent field required (on /submit only once an e-mail is entered).
   - Anonymous ideas drop name, e-mail and profile **before** they reach the repository.
@@ -1525,7 +1524,7 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
 - **Inbox:** a contact message goes to the address of its subject first, then to the recipients of Settings, each address once; Reply answers the person. Partner inquiries and membership applications go to their recipients. The person gets a confirmation (contact and partners: a copy of the message).
 - `sendCopy` limits the copies per device: the address and the text are both the visitor's, so the forms could otherwise send anything to anybody in our name.
 - A member registration reaches the board when the person confirms their address, not before.
-- **Limit:** the device is a hash of the address and the browser's name, and the browser's name can be made up. The Turnstile check (`TURNSTILE_*`, not built) is the real protection against a script; decide before launch.
+- **Limit:** the device is a hash of the address and the browser's name, and the browser's name can be made up. A check like Turnstile would be the real protection against a script; the owner launches without it (D50).
 
 ## Notes from building (M22c, scheduled jobs)
 
@@ -1542,3 +1541,10 @@ Checkbox, radio and segmented choices are **native inputs** styled like the canv
 - `POST /api/export/cvs` checks the role and the partner again, writes `cv_export_log` (one line per member) and the activity log, and only then sends the first byte. The members' profile shows the count ("Partners saw your CV N times this year").
 - The ZIP is **streamed**, one CV in memory at a time (`cvZipStream`): a whole answer is limited on the host, and all CVs together may not fit in memory. A CV that cannot be read is named in `README.txt`; a failure half-way breaks the download.
 - CVs and the log are read with the service role after the permission check; an editor's own session still cannot open a CV or write the log.
+
+## Notes from building (M23a)
+
+- **The live database's files need permission in three places**, all built from `SUPABASE_URL` in `src/shared/config/storage-origin.ts`: `img-src` (logos and thumbnails are shown as they are), `connect-src` (the Media library sends files straight to the storage) and `images.remotePatterns` (public files only). Contract suites cannot see this: only a browser enforces it.
+- `next.config.ts` is read when the site is **built**, so `SUPABASE_URL` has to be set for the build, not only for the running server.
+- next/image refuses local addresses; `dangerouslyAllowLocalIP` is on only when `SUPABASE_URL` is a developer's own stack.
+- `vercel.json` runs the server in Frankfurt (`fra1`): create the live database in the same place.
