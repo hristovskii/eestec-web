@@ -2687,6 +2687,7 @@ export type Database = {
       };
       feedback_json: { Args: { p_id: string }; Returns: Json };
       finish_member_deletion: { Args: { p_user: string }; Returns: boolean };
+      has_sample_data: { Args: Record<PropertyKey, never>; Returns: boolean };
       idea_json: { Args: { p_id: string }; Returns: Json };
       import_committees: { Args: { p_items: Json }; Returns: Json };
       internal_note_counts: { Args: { p_entity_type: string }; Returns: Json };
@@ -2696,6 +2697,7 @@ export type Database = {
       is_member_audience: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      keep_sample_content: { Args: { p_area: string; p_key?: string }; Returns: string };
       link_idea_event_draft: { Args: { p_event: string; p_id: string }; Returns: boolean };
       login_gate: { Args: { p_email: string }; Returns: Json };
       login_record: { Args: { p_email: string; p_ok: boolean }; Returns: Json };
@@ -2829,6 +2831,11 @@ export type Database = {
       require_memory_author: { Args: Record<PropertyKey, never>; Returns: string };
       require_staff: { Args: Record<PropertyKey, never>; Returns: undefined };
       resolve_event_address: { Args: { p_slug: string }; Returns: Json };
+      sample_conflicts: { Args: Record<PropertyKey, never>; Returns: Json };
+      sample_content_report: { Args: Record<PropertyKey, never>; Returns: Json };
+      sample_is_placeholder: { Args: { p_key: string; p_value: Json }; Returns: boolean };
+      sample_lists: { Args: Record<PropertyKey, never>; Returns: string[] };
+      sample_row_label: { Args: { r: Json }; Returns: string };
       save_application_form: { Args: { p_event: string; p_fields: Json; p_intro: Json }; Returns: undefined };
       save_contact_page: { Args: { p_content: Json; p_subjects: Json }; Returns: undefined };
       save_idea_form: { Args: { p_intro: Json; p_types: Json }; Returns: undefined };
