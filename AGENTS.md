@@ -1,7 +1,7 @@
 # eestec.mk: instructions for AI coding agents (Codex and others)
 
 `CLAUDE.md` carries the same rules for Claude Code. **Keep the two files in sync** when a rule changes.
-**Where we are and what is left: `docs/HANDOFF.md` (read it first).**
+**Where we are and what is left: `docs/HANDOFF.md` (read it first); going live: `docs/LAUNCH.md`.**
 
 ## What we are building
 
@@ -89,6 +89,7 @@ pnpm check          # typecheck, lint, format, unit, i18n keys
 pnpm build          # must pass with no env vars
 pnpm e2e            # Playwright (desktop + mobile); CI runs it in 4 shards: pnpm e2e --shard=1/4
 pnpm db:start | db:reset | db:test | db:lint | db:types | db:stop   # local Supabase (Docker)
+pnpm db:backup <folder outside the repo> | check:live <address>   # live site (docs/LAUNCH.md)
 ```
 
 ## Working style

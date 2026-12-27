@@ -5,8 +5,8 @@ Everything the site shows today comes from sample data transcribed from the desi
 real. This page lists where each kind of sample data lives and who has to replace it. M19 turns the
 fixtures into `supabase/seed.sql` (built in M19) with every sample row flagged (`is_sample = true`) and purgeable; M23 purges them.
 
-The site shows a "Preview with sample data" ribbon while `DATA_SOURCE=mock` outside development, so
-a sample deployment can never be mistaken for the real site.
+The site shows a "Preview with sample data" ribbon and tells search engines to stay away while sample content is left: on a Vercel
+deployment with mock data, and on a database until the purge (M23c). What is left is listed in Admin › Settings › Sample content.
 
 ## In the database (M19)
 
@@ -15,7 +15,8 @@ Every row of every entity table, and every sample person in `auth.users` (banned
 `sample+<uuid>@example.invalid`), has `is_sample = true`; only the shipped `/brand/*` media are real. **Editing a sample row in the
 admin flips it to real**, so `purge_sample_data()` (super admin with 2-step; M23) never deletes content the board has changed. The
 purge first checks that nothing real still points at a sample row (a real event using a sample type, a real note on a sample message…)
-and returns the list instead of deleting anything; resolve those by editing or replacing the sample row, then run it again.
+and that every setting and page was edited or confirmed; otherwise it names what is in the way and deletes nothing. Lists that are
+already right (committees, event types…) can be kept with "Keep as it is"; made-up people, events, sponsors and photos cannot (M23b).
 Seed counts: 23 events, 35 committees, 20 sponsors, 7 contact messages, 13 Memories, 10 ideas, 12 feedback entries.
 
 ## Committees (Map / Committees, Home map) — the board must replace this

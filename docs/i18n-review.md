@@ -67,5 +67,7 @@ in nine. It is now "средба" everywhere ("Неделна средба"), an
 2. **"борд" or "одбор".** "бордот" (the board) is used in three strings, "одбор" in the footer.
 3. **"е-пошта" or "е-порака".** "е-пошта" is used 17 times, "е-порака" twice (confirmation e-mails).
    Both are correct; decide whether the confirmation should say "е-пошта за потврда" like Join Us.
-4. **English sample text on Macedonian pages.** Board content (hero, events, partners…) is English
+4. **"Спомен" or "Сеќавање".** The section and the profile say "Спомен(и)"; /submit says "Сеќавање" (16 strings, `ideas.*`). Use one word
+   everywhere; proposal: "Спомен".
+5. **English sample text on Macedonian pages.** Board content (hero, events, partners…) is English
    sample text until the board writes Macedonian; it is not in this list (see `docs/sample-data.md`).
