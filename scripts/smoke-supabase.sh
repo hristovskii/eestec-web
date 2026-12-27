@@ -31,6 +31,10 @@ for route in / /en /events /upcoming /journey /partners /join /contact /privacy 
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "http://localhost:$PORT$route")
   if [ "$code" != "200" ]; then echo "FAIL $code $route"; failed=1; else echo "ok   $code $route"; fi
 done
+# While sample content is left, search engines are kept out; the purge ends that (D50).
+noindex=$(curl -s "http://localhost:$PORT/" | grep -c '<meta name="robots" content="noindex' || true)
+if [ "${SMOKE_PURGED:-}" ] && [ "$noindex" != "0" ]; then echo "FAIL still noindex after the purge"; failed=1; fi
+if [ -z "${SMOKE_PURGED:-}" ] && [ "$noindex" = "0" ]; then echo "FAIL sample content is open to search engines"; failed=1; fi
 # A page can answer 200 and still have failed inside a streamed part: the server log says so.
 if grep -q -E "⨯|Error" "$log"; then echo "FAIL the server logged errors"; failed=1; fi
 if [ "$failed" = "1" ]; then echo '--- server log ---'; tail -n 60 "$log"; fi

@@ -23,16 +23,23 @@ function config() {
 
 const stateless = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } as const;
 
+// `'use cache'` with its tags is the only cache. Next would also keep each answer in its fetch cache: without our
+// tags, and across releases, so a new release could show what was already edited or purged.
+const uncached = {
+  fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+    fetch(input, { ...init, cache: 'no-store' as const }),
+};
+
 /** Anonymous and cookie-less: published content only, safe to cache. */
 export function publicClient(): DbClient {
   const { url, anonKey } = config();
-  return createClient<Database>(url, anonKey, { auth: stateless });
+  return createClient<Database>(url, anonKey, { auth: stateless, global: uncached });
 }
 
 /** Bypasses RLS (D32). Server-only, never passed to client code, used after the caller's own checks. */
 export function serviceClient(): DbClient {
   const { url, serviceKey } = config();
-  return createClient<Database>(url, serviceKey, { auth: stateless });
+  return createClient<Database>(url, serviceKey, { auth: stateless, global: uncached });
 }
 
 /**
