@@ -353,7 +353,8 @@ describe('AuthRepository (supabase, forgotten password)', () => {
       signedIn: true,
     });
     expect(await repo.getSession()).toMatchObject({ memberStatus: 'pending' });
-    // The other browser's session is gone: it cannot be renewed (its short-lived access token runs out by itself).
+    // The other browser is signed out at once, although its access token is still good for a while.
+    expect(await elsewhere.repo.getSession()).toBeNull();
     expect((await elsewhere.client.auth.refreshSession()).error).not.toBeNull();
     const check = authBrowser();
     expect(

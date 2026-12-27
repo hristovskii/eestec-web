@@ -24,7 +24,13 @@ export async function seriousViolations(page: Page) {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  let { violations } = await new AxeBuilder({ page }).analyze();
+  // Next takes the title away for a moment when a Server Action or a new address renders the page again. Look once
+  // more when it is back; a page that really has no title still fails.
+  if (violations.some((violation) => violation.id === 'document-title')) {
+    await page.waitForFunction(() => document.title !== '', undefined, { timeout: 5000 }).catch(() => null);
+    ({ violations } = await new AxeBuilder({ page }).analyze());
+  }
   return violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => ({

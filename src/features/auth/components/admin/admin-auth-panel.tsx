@@ -12,7 +12,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/ui/primitives/in
 export function AdminAuthPanel({ year, children }: { year: number; children: React.ReactNode }) {
   const t = useTranslations('admin.login');
   return (
-    <div className="grid min-h-dvh bg-white lg:grid-cols-[44%_1fr]">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-white lg:grid-cols-[44%_1fr] lg:grid-rows-1">
       <aside className="flex items-center bg-brand px-4 py-4 text-white lg:flex-col lg:items-start lg:justify-between lg:px-14 lg:py-12">
         <BrandLogo
           variant="white"

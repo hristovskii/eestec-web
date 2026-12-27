@@ -95,6 +95,7 @@ test('a new super admin sets up 2-step login, then replaces the authenticator wi
   await page.getByRole('button', { name: 'Turn on 2-step login' }).click();
   await expect(title(page, 'Save your backup codes')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
+  await expect(page).toHaveTitle(/2-step login/);
   const codes = await page
     .getByRole('list', { name: 'Backup codes' })
     .getByRole('listitem')

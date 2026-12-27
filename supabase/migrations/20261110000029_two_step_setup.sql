@@ -44,3 +44,34 @@ revoke execute on function public.mfa_state(uuid, uuid), public.mfa_codes_replac
   public.mfa_code_use(uuid, text, uuid, timestamptz) from public, anon, authenticated;
 grant execute on function public.mfa_state(uuid, uuid), public.mfa_codes_replace(uuid, text[]),
   public.mfa_code_use(uuid, text, uuid, timestamptz) to service_role;
+
+-- As in 0025, and only while the session exists.
+create or replace function public.my_session() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  uid uuid := (select auth.uid());
+  sid text := (select auth.jwt()) ->> 'session_id';
+begin
+  if uid is null or public.account_deletion_pending(uid) then return null; end if;
+  -- An access token outlives its session by up to an hour: after a new password the other browsers are out at once.
+  if sid is not null and not exists (select 1 from auth.sessions s where s.id = sid::uuid and s.user_id = uid) then
+    return null;
+  end if;
+  return (
+    select jsonb_build_object(
+      'user_id', u.id,
+      'email', u.email,
+      'name', coalesce(p.full_name, nullif(r.display_name, ''), u.email),
+      'username', coalesce(p.username, ''),
+      'member_status', p.status,
+      'member_since', coalesce(p.member_since, (p.created_at at time zone 'Europe/Skopje')::date),
+      'admin_role', public.current_admin_role(),
+      'managed_event_ids', coalesce((select jsonb_agg(m.event_id order by m.event_id)
+        from public.event_managers m where m.user_id = u.id), '[]'::jsonb),
+      'teams', coalesce((select jsonb_agg(t.name order by t.sort_order)
+        from public.member_teams mt join public.teams t on t.id = mt.team_id where mt.profile_id = u.id), '[]'::jsonb))
+    from auth.users u
+    left join public.profiles p on p.id = u.id
+    left join public.admin_roles r on r.user_id = u.id
+    where u.id = uid);
+end $$;

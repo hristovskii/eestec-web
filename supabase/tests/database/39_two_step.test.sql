@@ -1,7 +1,7 @@
 -- Backup codes: for the server only, once each, and they open one session of one super admin.
 begin;
 \ir ../helpers/isolate.inc
-select plan(22);
+select plan(25);
 insert into auth.users(id,aud,role,email,email_confirmed_at) values
  ('c0000000-0000-0000-0000-000000000001','authenticated','authenticated','super@test.mk',now()),
  ('c0000000-0000-0000-0000-000000000002','authenticated','authenticated','other@test.mk',now()),
@@ -47,5 +47,15 @@ select is(public.current_admin_role(), null, 'nor a member');
 reset role; set local role service_role;
 select lives_ok($$select public.mfa_codes_replace('c0000000-0000-0000-0000-000000000001',array['d'])$$, 'new codes');
 select is(public.mfa_state('c0000000-0000-0000-0000-000000000001','d0000000-0000-0000-0000-000000000001'), '{"codes":1,"left":1,"opened_here":false}'::jsonb, 'replace the old ones');
+
+-- A token whose session was ended (a new password on another device) is nobody.
+reset role;
+insert into auth.sessions(id,user_id) values ('d0000000-0000-0000-0000-000000000009','c0000000-0000-0000-0000-000000000003');
+select pg_temp.act_as('c0000000-0000-0000-0000-000000000003','d0000000-0000-0000-0000-000000000009');
+select is(public.my_session() ->> 'email', 'member@test.mk', 'a session that exists is signed in');
+select pg_temp.act_as('c0000000-0000-0000-0000-000000000003','d0000000-0000-0000-0000-000000000008');
+select is(public.my_session(), null, 'one that was ended is not');
+select pg_temp.act_as('c0000000-0000-0000-0000-000000000001','d0000000-0000-0000-0000-000000000009');
+select is(public.my_session(), null, 'nor somebody else''s');
 select * from finish();
 rollback;
