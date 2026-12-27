@@ -162,6 +162,22 @@ describe('AccountDeletion (supabase)', () => {
     expect(await gone(made.user.id)).toBe(true);
   });
 
+  it('the hourly job finishes an interrupted deletion, but not one that has just started', async () => {
+    const made = await memberWithData();
+    unwrapOk(await service.rpc('begin_member_deletion', { p_user: made.user.id, p_delete_published: false }));
+    await port().finishInterrupted();
+    expect(await gone(made.user.id)).toBe(false);
+
+    await service
+      .from('account_deletion_jobs')
+      .update({ requested_at: new Date(Date.now() - 3_600_000).toISOString() })
+      .eq('user_id', made.user.id);
+    expect(await port().finishInterrupted()).toBeGreaterThanOrEqual(1);
+    expect(await gone(made.user.id)).toBe(true);
+    expect(await folder('avatars', made.user.id)).toHaveLength(0);
+    expect(await folder('cvs', made.user.id)).toHaveLength(0);
+  });
+
   it('finishes a deletion that was interrupted after the data was cleaned', async () => {
     const made = await memberWithData();
     // As if the server stopped right after the transaction: the rows are gone, the files and the account are not.

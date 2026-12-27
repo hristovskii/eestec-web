@@ -17,5 +17,7 @@ export function createMockAccountDeletion(): AccountDeletion {
       await retireMemoriesOf(userId, alsoDeleteMemories);
       return deleteMemberAccount(userId);
     },
+    // The mock steps run in one go: nothing can be left half-way.
+    finishInterrupted: () => Promise.resolve(0),
   };
 }

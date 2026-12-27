@@ -142,13 +142,10 @@ stays until real auth replaces the mock sign-in.
 
 Decided 2026-12-27 (D49): Resend, the database timer instead of Edge Functions, the CV export on Admin › Members, no event e-mails yet.
 Split into small PRs: **M22a** the e-mail service and the account, Memory and idea e-mails (done); **M22b** confirmations and copies
-of the public forms, board notifications for the inboxes (done); **M22c** scheduled jobs and file clean-up; **M22d** the board's CV export.
+of the public forms, board notifications for the inboxes (done); **M22c** scheduled jobs and file clean-up (done); **M22d** the board's CV export.
 
-Edge Functions/cron: revalidate, auto-close, retention (blank e-mails after `retentionMonths`, default 12, D17), delete expired
-`auth_links` and `login_lockouts`, `submission_log` older than 1 h (D28), orphan media/file cleanup and `storage_cleanup_queue`,
-unconfirmed registrations. Transactional e-mails (15 kinds in the mock mailbox `auth/data/mailbox.ts`, application confirmations,
-inbox routing/notifications). **Board CV export for Main-package partners + `cv_export_log`** (D9, D25: who, when, which partner,
-which profiles; built here, before launch). CV deletion on opt-out is already queued by a trigger; the job removes the file.
+**M22d**, the board's CV export for Main-package partners with `cv_export_log` (D9, D25: who, when, which partner, which profiles; built
+before launch). How the e-mails and the jobs work: ARCHITECTURE, "Notes from building (M22a)" to "(M22c)".
 
 ### M23 launch
 
@@ -157,6 +154,13 @@ review `docs/i18n-review.md` with a native reviewer, go live, then enable Phase 
 
 - **The first super admin** of the live project cannot be invited by anybody: make the Auth account (e-mail confirmed, no password) and its `admin_roles` row (`super_admin`) by hand, then the person uses "Forgot password?" at `/admin/login` (needs the M22 e-mails) and sets up 2-step at the first sign-in. Invite a second super admin right after: only another super admin can help somebody who lost both the phone and the backup codes.
 - **Spam:** the public forms now send e-mail. The honeypot and the time check do not stop a script; Turnstile is prepared in `.env.example` but not built. Decide before launch.
+- **Scheduled jobs:** once per live project, set `JOBS_SECRET` (32+ random characters) on the site and run this in the SQL editor with the same text; without it unused files stay and interrupted account deletions are not finished:
+
+  ```sql
+  select vault.create_secret('https://eestec.mk', 'site_url');
+  select vault.create_secret('<the text of JOBS_SECRET>', 'jobs_secret');
+  ```
+
 - **E-mail:** the owner makes the Resend account, verifies the domain and sets `RESEND_API_KEY`, `MAIL_FROM` and `NEXT_PUBLIC_SITE_URL` in production.
 - **Auth's sign-in rate limit:** every sign-in comes from our server's address, so Supabase's per-address limits count all people together. Check and raise them in the live project before launch.
 
