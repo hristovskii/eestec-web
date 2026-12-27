@@ -2855,6 +2855,24 @@
         "unexpected": "Something went wrong. Try again.",
         "notFound": "That is no longer there."
       }
+    },
+    "cvs": {
+      "open": "Export CVs",
+      "title": "Export CVs for a partner",
+      "text": "A ZIP with the CVs of the members who agreed to share theirs, for internships and jobs. Only partners in the Main package may get them. Every export is logged, and members see how many times their CV was given out.",
+      "partner": "Partner",
+      "choose": "Choose…",
+      "partnerRequired": "Choose a partner.",
+      "noPartners": "No partner in the Main package is active right now. Partners and their dates are in Pages › Sponsors.",
+      "count": "{count, plural, =0 {No member shares a CV right now.} one {# member shares their CV.} other {# members share their CV.}}",
+      "download": "Download ZIP",
+      "preparing": "Preparing…",
+      "close": "Close",
+      "log": "Last exports",
+      "logEmpty": "Nothing has been exported yet.",
+      "formerAdmin": "A former board member",
+      "done": "CVs for {partner} downloaded",
+      "failed": "The CVs could not be exported. Try again."
     }
   },
   "memories": {

@@ -6,7 +6,13 @@ import { requirePermission } from '@/features/auth/server';
 import { listEventOptions } from '@/features/events/server';
 import { adminMembersParamsSchema } from '@/features/members';
 import { MembersAdmin, MembersStructure } from '@/features/members/admin';
-import { getAdminBoards, listAdminBadges, listAdminMembers, listAdminTeams } from '@/features/members/server';
+import {
+  getAdminBoards,
+  getCvExportOptions,
+  listAdminBadges,
+  listAdminMembers,
+  listAdminTeams,
+} from '@/features/members/server';
 
 export const metadata: Metadata = { title: 'Members' };
 
@@ -33,9 +39,10 @@ async function Members({ searchParams }: { searchParams: PageProps<'/admin/membe
     );
   }
 
-  const [{ page, counts, teams, badges }, events] = await Promise.all([
+  const [{ page, counts, teams, badges }, events, cvExport] = await Promise.all([
     listAdminMembers(params),
     listEventOptions(),
+    getCvExportOptions(),
   ]);
   return (
     <MembersAdmin
@@ -46,6 +53,7 @@ async function Members({ searchParams }: { searchParams: PageProps<'/admin/membe
       badges={badges}
       events={events.map(({ id, title }) => ({ id, title }))}
       canEdit={canEdit}
+      cvExport={cvExport}
     />
   );
 }

@@ -12,6 +12,7 @@ import { mockTable } from '@/shared/data/mock/store';
 import { slugify } from '@/shared/lib/slug';
 
 import { adminMembers } from '../domain/admin-directory';
+import { groupCvExports } from '../domain/cv-export';
 import {
   type Directory,
   activeMembers,
@@ -52,8 +53,8 @@ type Tables = {
   drafts: Record<string, Draft>;
   consents: Record<string, MemberConsents>;
   cvs: Record<string, { info: CvInfo; bytes: Uint8Array | null }>;
-  /** Partners' CV exports (the admin export that writes here comes later): [{ userId, at }]. */
-  cvExports: { userId: string; at: string }[];
+  /** The CVs given to partners, one line per member. */
+  cvExports: { userId: string; at: string; by: string; partner: string }[];
 };
 
 const tables = () =>
@@ -484,6 +485,33 @@ export function createMockMembersRepository(
       return Promise.resolve(
         entry ? { fileName: entry.info.fileName, size: entry.info.size, bytes: entry.bytes } : null,
       );
+    },
+
+    async listSharedCvs() {
+      const { profiles } = await directory();
+      return profiles
+        .filter(({ userId, status }) => (status === 'active' || status === 'alumni') && !!db.cvs[userId])
+        .filter(({ userId }) => db.consents[userId]?.cvOptIn)
+        .map(({ userId, name }) => ({ userId, name }));
+    },
+
+    logCvExport({ by, partner, userIds, at }) {
+      for (const userId of userIds)
+        db.cvExports.push({ userId, at: at.toISOString(), by: by.name, partner: partner.name });
+      return Promise.resolve();
+    },
+
+    async listCvExports(limit) {
+      const { profiles } = await directory();
+      return groupCvExports(
+        db.cvExports.map((line) => ({
+          at: line.at,
+          byId: line.by,
+          by: line.by,
+          partner: line.partner,
+          member: profiles.find((profile) => profile.userId === line.userId)?.name ?? null,
+        })),
+      ).slice(0, limit);
     },
 
     deleteMine(userId) {

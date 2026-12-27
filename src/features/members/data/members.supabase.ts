@@ -12,6 +12,7 @@ import { slugify } from '@/shared/lib/slug';
 import type { Localized } from '@/shared/types/localized';
 
 import { adminMembers } from '../domain/admin-directory';
+import { groupCvExports } from '../domain/cv-export';
 import { type Directory, activeMembers, alumniList, profileResult } from '../domain/directory';
 import { NO_CONSENTS, profileFromContext } from '../domain/mine-profile';
 import { isReservedUsername } from '../domain/profile-self';
@@ -838,6 +839,56 @@ export function createSupabaseMembersRepository(
         bytes: await download(CVS, row.cv_path),
       };
     },
+    async listSharedCvs() {
+      const rows = unwrap(
+        await client
+          .from('profiles')
+          .select('id, full_name, member_accounts!inner(cv_opt_in, cv_path)')
+          .in('status', ['active', 'alumni'])
+          .eq('member_accounts.cv_opt_in', true)
+          .not('member_accounts.cv_path', 'is', null)
+          .order('full_name'),
+      );
+      return rows.map((row) => ({ userId: row.id, name: row.full_name }));
+    },
+
+    async logCvExport({ by, partner, userIds, at }) {
+      const { error } = await client.from('cv_export_log').insert(
+        userIds.map((profile_id) => ({
+          profile_id,
+          exported_by: by.userId,
+          sponsor_id: partner.id,
+          sponsor_name: partner.name,
+          exported_at: at.toISOString(),
+        })),
+      );
+      if (error) throw toDataError(error);
+    },
+
+    async listCvExports(limit) {
+      // shortcut: looks at the last 1,000 lines (one per member and export), page it when the board needs the whole history.
+      const lines = unwrap(
+        await client
+          .from('cv_export_log')
+          .select('exported_at, exported_by, sponsor_name, profiles(full_name)')
+          .order('exported_at', { ascending: false })
+          .limit(1000),
+      );
+      const ids = [...new Set(lines.flatMap((line) => line.exported_by ?? []))];
+      const admins = ids.length
+        ? unwrap(await client.from('admin_roles').select('user_id, display_name').in('user_id', ids))
+        : [];
+      return groupCvExports(
+        lines.map((line) => ({
+          at: isoOf(line.exported_at),
+          byId: line.exported_by,
+          by: admins.find((admin) => admin.user_id === line.exported_by)?.display_name || null,
+          partner: line.sponsor_name,
+          member: line.profiles?.full_name ?? null,
+        })),
+      ).slice(0, limit);
+    },
+
     deleteMine() {
       return Promise.reject(
         new NotImplementedError(

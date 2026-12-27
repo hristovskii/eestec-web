@@ -18,7 +18,7 @@ CI job `supabase` runs reset, test, both concurrency scripts (`supabase/tests/*-
 ## Migrations
 
 - Files: `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql`, applied in name order. Existing: `20261110000001_foundation` to
-  `…0014_m19b_fixes` (see the list in the folder). New ones continue after the highest timestamp (`20261110000015_…`).
+  `…0030_scheduled_jobs` (see the list in the folder). New ones continue after the highest timestamp.
 - **Never edit a migration that is on `main`**: add a new one. (Before a milestone's PR merges you may still edit its own files.)
 - One concern per file; comments say why (decisions, D-numbers). Keep the "DECIDED" rules (statuses, 5 fails → 15 min, …).
 

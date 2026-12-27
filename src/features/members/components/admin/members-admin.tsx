@@ -34,11 +34,13 @@ import {
 import {
   type AdminMemberCounts,
   type Badge,
+  type CvExportOptions,
   PROFILE_STATUSES,
   type Profile,
   type ProfileStatus,
   type Team,
 } from '../../types';
+import { CvExportButton } from './cv-export-dialog';
 import { MemberDialog } from './member-dialog';
 
 const STATUS_TONE: Record<ProfileStatus, AdminBadgeTone> = {
@@ -56,10 +58,21 @@ type MembersAdminProps = {
   badges: Badge[];
   events: { id: string; title: string }[];
   canEdit: boolean;
+  /** Null: this role may not export CVs. */
+  cvExport: CvExportOptions | null;
 };
 
 /** /admin/members: everyone with a profile (pattern: Admin › Map / Committees). */
-export function MembersAdmin({ page, counts, params, teams, badges, events, canEdit }: MembersAdminProps) {
+export function MembersAdmin({
+  page,
+  counts,
+  params,
+  teams,
+  badges,
+  events,
+  canEdit,
+  cvExport,
+}: MembersAdminProps) {
   const t = useTranslations('admin.members');
   const { hrefWith, update, params: urlParams } = useUrlParams();
   const [editing, setEditing] = React.useState<{ profile: Profile; key: number } | null>(null);
@@ -137,13 +150,16 @@ export function MembersAdmin({ page, counts, params, teams, badges, events, canE
         title={t('title')}
         description={t('description')}
         actions={
-          <Button asChild variant="quiet" size="sm">
-            {/* A file download: a plain link, so the browser handles it. */}
-            <a href={exportHref} download>
-              <Download aria-hidden />
-              {t('export')}
-            </a>
-          </Button>
+          <>
+            {cvExport && <CvExportButton {...cvExport} />}
+            <Button asChild variant="quiet" size="sm">
+              {/* A file download: a plain link, so the browser handles it. */}
+              <a href={exportHref} download>
+                <Download aria-hidden />
+                {t('export')}
+              </a>
+            </Button>
+          </>
         }
       />
       <p className="-mt-2 rounded-md bg-surface px-4 py-3 text-small text-ink-2">

@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
+
 import { type Browser, expect, type Page, test } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 
 import { seriousViolations } from './support/axe';
 import { signUpPendingMember } from './support/members';
@@ -214,5 +217,69 @@ test.describe('admin members (M15d)', () => {
     await page.getByRole('button', { name: 'Marija Stojanovska' }).first().click();
     await expect(dialog(page)).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
+  });
+});
+
+test.describe('CV export (M22d)', () => {
+  test('an editor exports the shared CVs for a Main-package partner; the log and the member see it', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'writes to the log: run once');
+    await signInAs(page, 'editor');
+    await page.goto('/admin/members');
+    await page.getByRole('button', { name: 'Export CVs' }).click();
+    const box = dialog(page);
+    await expect(box.getByText('1 member shares their CV.')).toBeVisible();
+    await expect(box.getByText('Nothing has been exported yet.')).toBeVisible();
+    // Only the active partners of the Main package are offered.
+    await expect(box.getByLabel('Partner').getByRole('option')).toHaveText(['Choose…', 'Voltline']);
+    expect(await seriousViolations(page)).toEqual([]);
+
+    await box.getByLabel('Partner').selectOption('');
+    await box.getByRole('button', { name: 'Download ZIP' }).click();
+    await expect(box.getByText('Choose a partner.')).toBeVisible();
+
+    await box.getByLabel('Partner').selectOption('Voltline');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      box.getByRole('button', { name: 'Download ZIP' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^eestec-cvs-\d{4}-\d{2}-\d{2}\.zip$/);
+    const files = unzipSync(new Uint8Array(await readFile(await download.path())));
+    // The sample member's CV has no content, and the list says so.
+    expect(strFromU8(files['README.txt']!)).toContain('Marija Stojanovska: the file could not be read');
+
+    await expect(toast(page, 'CVs for Voltline downloaded')).toBeVisible();
+    await expect(box.getByRole('listitem').filter({ hasText: 'Voltline' })).toContainText(
+      'Marija Stojanovska',
+    );
+    await page.goto('/admin/activity');
+    await expect(
+      page
+        .getByText(/1 CVs? for Voltline \(ZIP\)/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+
+    await signInAs(page, 'member');
+    await page.goto('/en/profile');
+    await expect(page.getByText('Partners saw your CV 1 time this year.')).toBeVisible();
+  });
+
+  test('nobody else can export, and only a Main-package partner can be chosen', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'requests only: one browser is enough');
+    const post = (partner: string) => page.request.post('/api/export/cvs', { multipart: { partner } });
+    expect((await post('any')).status()).toBe(403);
+    await signInAs(page, 'member');
+    expect((await post('any')).status()).toBe(403);
+    await signInAs(page, 'event-manager');
+    expect((await post('any')).status()).toBe(403);
+    await signInAs(page, 'editor');
+    expect((await post('ucc')).status()).toBe(400);
+    expect((await page.request.get('/api/export/cvs')).status()).toBe(405);
   });
 });

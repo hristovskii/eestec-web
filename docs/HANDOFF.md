@@ -1,6 +1,6 @@
 # Handoff: where the project stands and what is left
 
-Written 2026-11-09 so another AI agent (Codex) or a person can continue without the earlier conversation; updated 2026-12-27 (M21 done, M22 next).
+Written 2026-11-09 so another AI agent (Codex) or a person can continue without the earlier conversation; updated 2026-12-27 (M22 done, M23 next).
 Read this first, then `AGENTS.md` (rules), `docs/ARCHITECTURE.md` (decisions D1–D36, milestones §8, notes from building) and
 `docs/M19-backend-plan.md` (the backend plan with all research findings).
 
@@ -14,7 +14,7 @@ Keep this file current: when a milestone or sub-PR merges, update "Status", "Wha
 - **CI** runs e2e in four shards since PR #59 (commit `ed9e96e`, about 5 minutes instead of 16). That PR also hardened the
   `admin-home` spec ("hides a section…"): it now waits for the public page and restores the Home layout on failure. Before that fix a
   failed first attempt poisoned its own retry and the Memories-on-Home spec. Check open PRs with `gh pr list`.
-- **M19, M20 and M21** (database, a Supabase implementation of every repository, Supabase Auth) are done. **Next: M22**, then M23.
+- **M19 to M22** (database, a Supabase implementation of every repository, Supabase Auth, e-mails and scheduled jobs) are done. **Next: M23**, the launch.
 - The app runs on mocks by default (`DATA_SOURCE=mock`); with `DATA_SOURCE=supabase` the site builds and runs on a database (`pnpm smoke:supabase`).
 - The owner reviews each finished milestone: stop at the end of a milestone with a report and wait for "go" (see §6).
 
@@ -70,7 +70,7 @@ pnpm db:stop
 | M19d         | Storage buckets, generated types, seed from fixtures, purge, `DATA_SOURCE=supabase`, docs (with M19c) | **done** (combined PR with c)                                                                                                                                                                                                                                             | #62                                                                                                            |
 | M20          | `*.supabase.ts` repositories per feature; contract suites green against local Supabase                | **done** (11 small PRs: a clients and harness, b simple content, c settings/partners/media, d events, e applications, f inboxes, g members, h memories and ideas, i auth subset and deletion port)                                                                        | M20a #63, M20b #64, M20c #65, M20d #66, M20e #67, M20f #68, M20g #69, M20g2 #70, M20h #71, M20h2 #72, M20i #73 |
 | M21          | Supabase Auth, MFA, lockout use, invites, own e-mail links, role claims                               | done: **M21a** sign-in, sign-out, lockout, 2-step code (done, #74), public pages on a database (done, #75); **M21b** 2-step set-up + backup codes (done); **M21c** registration, confirm and reset links (done, #76); **M21d** password and e-mail change, invites (done) | —                                                                                                              |
-| M22          | Edge Functions + cron, transactional e-mail, CV export + log, orphan-file cleanup                     | todo                                                                                                                                                                                                                                                                      | —                                                                                                              |
+| M22          | Database timer, transactional e-mail, CV export + log, orphan-file cleanup                            | done (22a to 22d, D49)                                                                                                                                                                                                                                                    |
 | M23          | Launch: Phase 1 flags in production, board enters content, purge sample data, go live, enable Phase 2 | todo (mostly owner/board work)                                                                                                                                                                                                                                            | —                                                                                                              |
 
 ## 4. What M19a delivered (read the code, not just this list)
@@ -142,10 +142,9 @@ stays until real auth replaces the mock sign-in.
 
 Decided 2026-12-27 (D49): Resend, the database timer instead of Edge Functions, the CV export on Admin › Members, no event e-mails yet.
 Split into small PRs: **M22a** the e-mail service and the account, Memory and idea e-mails (done); **M22b** confirmations and copies
-of the public forms, board notifications for the inboxes (done); **M22c** scheduled jobs and file clean-up (done); **M22d** the board's CV export.
+of the public forms, board notifications for the inboxes (done); **M22c** scheduled jobs and file clean-up (done); **M22d** the board's CV export (done).
 
-**M22d**, the board's CV export for Main-package partners with `cv_export_log` (D9, D25: who, when, which partner, which profiles; built
-before launch). How the e-mails and the jobs work: ARCHITECTURE, "Notes from building (M22a)" to "(M22c)".
+How it works: ARCHITECTURE, "Notes from building (M22a)" to "(M22d)". Left for the owner: the steps under M23 (e-mail account, job secret).
 
 ### M23 launch
 
