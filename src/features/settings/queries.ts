@@ -3,6 +3,7 @@ import 'server-only';
 import type { Metadata } from 'next';
 import { cacheLife, cacheTag } from 'next/cache';
 
+import { env } from '@/shared/config/env';
 import type { Locale } from '@/shared/i18n/routing';
 
 import { now } from '@/shared/lib/now';
@@ -10,7 +11,7 @@ import { sanitizeRichText } from '@/shared/lib/sanitize-html';
 import { alternatesFor, localizedPath, openGraphLocales } from '@/shared/seo/alternates';
 
 import { settingsTags } from './cache-tags';
-import { settingsRepository } from './data';
+import { sampleContentRepository, settingsRepository } from './data';
 import { SEO_PAGE_PATHS, type SeoPageKey } from './types';
 
 export async function getSiteSettings(locale: Locale) {
@@ -50,6 +51,24 @@ export async function getPageSeo(page: SeoPageKey, locale: Locale) {
 export async function getSettingsForEdit() {
   const repo = await settingsRepository('session');
   return repo.getRecord();
+}
+
+async function databaseHasSample() {
+  'use cache';
+  cacheTag(settingsTags.all);
+  cacheLife('hours');
+  return (await sampleContentRepository()).hasSample();
+}
+
+/** Shows the ribbon and keeps search engines out: a deployment on mocks, or a database not purged yet. */
+export async function isSampleSite(): Promise<boolean> {
+  if (env.DATA_SOURCE === 'mock') return Boolean(env.VERCEL_ENV);
+  return databaseHasSample();
+}
+
+/** Admin › Settings › Sample content, never cached. Callers check the permission. */
+export async function getSampleReport() {
+  return (await sampleContentRepository('session')).report();
 }
 
 const FALLBACK_SHARE_IMAGE = {

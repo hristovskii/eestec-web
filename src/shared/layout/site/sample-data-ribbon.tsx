@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 
-/** Shown on preview deployments while the site runs on sample data (docs/ARCHITECTURE.md §4.2). */
+/** Shown while the site has sample data: previews on mocks, and the live site until the purge (D50). */
 export function SampleDataRibbon() {
   const t = useTranslations('common');
   return (
