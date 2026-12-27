@@ -84,6 +84,8 @@ test.describe('admin members: teams, badges, board (M15e)', () => {
       .fill(name.toUpperCase());
     await dialog(page).getByRole('button', { name: 'Save team' }).click();
     await expect(dialog(page).getByText('That already exists.')).toBeVisible();
+    // The dialog ignores Escape until the save is over, a moment after the error shows.
+    await expect(dialog(page).getByRole('button', { name: 'Save team' })).toBeEnabled();
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: `Edit ${name}` }).click();
