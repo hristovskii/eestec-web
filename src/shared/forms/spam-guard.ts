@@ -1,6 +1,6 @@
 // Spam protection on every public form (docs/ARCHITECTURE.md §7): a honeypot field people never
-// see, and a minimum time between showing the form and sending it. Turnstile joins when its keys
-// exist (backend phase). Elapsed time is real time, not the pinned mock clock.
+// see, and a minimum time between showing the form and sending it. No outside service (D50).
+// Elapsed time is real time, not the pinned mock clock.
 
 export const SPAM_FIELDS = { honeypot: 'website', startedAt: 'form_started_at' } as const;
 
